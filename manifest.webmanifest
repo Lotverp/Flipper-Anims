@@ -1,0 +1,16 @@
+{
+  "name": "Flipper Anims",
+  "short_name": "Flipper Anims",
+  "description": "Manage, preview, and install Flipper Zero animations directly over USB via Web Serial.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0c0c0e",
+  "theme_color": "#ff8200",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

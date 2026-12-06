@@ -1,0 +1,17 @@
+{
+  "name": "flipper-anims",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fast, browser-native Flipper Zero animation manager and Animation Store over Web Serial USB.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lotverp/Flipper-Anims.git"
+  },
+  "homepage": "https://github.com/Lotverp/Flipper-Anims",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "build:catalog": "node scripts/build-catalog.mjs"
+  }
+}

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Flipper Animation Studio — Unit Tests</title>
+  <style>
+    body { font-family: monospace; background: #0b0d12; color: #f3f5f9; padding: 24px; }
+    .pass { color: #22c55e; }
+    .fail { color: #ef4444; }
+  </style>
+</head>
+<body>
+  <h1>Unit Tests</h1>
+  <pre id="out">Running...</pre>
+  <script type="module">
+    import { encodeVarint, decodeVarint, fieldVarint, fieldString, decodeFields, concatBytes } from "../src/protocol/protobuf.js";
+    import { decodeBm, heatshrinkDecode } from "../src/codec/bmCodec.js";
+    import { parseMetaTxt, parseManifestTxt, buildManifestTxt, updateMetaDuration } from "../src/codec/manifest.js";
+
+    const logs = [];
+    let failed = 0;
+
+    function test(name, fn) {
+      try {
+        fn();
+        logs.push(`PASS: ${name}`);
+      } catch (err) {
+        failed++;
+        logs.push(`FAIL: ${name} -> ${err.message}`);
+      }
+    }
+
+    function assert(cond, msg) {
+      if (!cond) throw new Error(msg || "Assertion failed");
+    }
+
+    test("protobuf varint 64-bit round-trip (31GB SD card size)", () => {
+      const sdSize = 31163940864n;
+      const enc = encodeVarint(sdSize);
+      const dec = decodeVarint(enc, 0);
+      assert(dec && dec.bigValue === sdSize, `Expected ${sdSize}, got ${dec?.bigValue}`);
+      assert(dec.value === 31163940864, `Number mismatch: ${dec.value}`);
+    });
+
+    test("protobuf fields encode/decode", () => {
+      const msg = concatBytes(fieldVarint(1, 42), fieldString(2, "/ext/dolphin"));
+      const fields = decodeFields(msg);
+      assert(fields.length === 2, "Expected 2 fields");
+      assert(fields[0].field === 1 && fields[0].value === 42, "Field 1 mismatch");
+      assert(fields[1].field === 2 && new TextDecoder().decode(fields[1].value) === "/ext/dolphin", "Field 2 mismatch");
+    });
+
+    test("bmCodec uncompressed (0x00) decode", () => {
+      const raw = new Uint8Array(1025);
+      raw[0] = 0x00;
+      raw[1] = 0b10101010;
+      raw[1024] = 0b01010101;
+      const bits = decodeBm(raw, 128, 64);
+      assert(bits.length === 1024, `Expected 1024, got ${bits.length}`);
+      assert(bits[0] === 0b10101010 && bits[1023] === 0b01010101, "Pixel bytes mismatch");
+    });
+
+    test("heatshrinkDecode literal + backref", () => {
+      // Tag=1 'A'(0x41), Tag=1 'B'(0x42), Tag=0 idx=1(dist=2) cnt=3(len=4) -> "ABABAB"
+      // Bits: 1 01000001 | 1 01000010 | 0 00000001 0011 | pad 0000000
+      // Byte0: 10100000 (0xA0)
+      // Byte1: 11010000 (0xD0)
+      // Byte2: 10000000 (0x80)
+      // Byte3: 00100110 (0x26)
+      const compressed = new Uint8Array([0xa0, 0xd0, 0x80, 0x26]);
+      const out = heatshrinkDecode(compressed, 8, 4, 6);
+      const str = new TextDecoder().decode(out);
+      assert(str === "ABABAB", `Expected ABABAB, got ${JSON.stringify(str)}`);
+    });
+
+    test("meta.txt parse", () => {
+      const m = parseMetaTxt("Width: 128\nHeight: 51\nFrame rate: 6\nFrames order: 0 1 2 1 0\n");
+      assert(m.width === 128 && m.height === 51 && m.frameRate === 6, "Header fields mismatch");
+      assert(m.framesOrder.join(",") === "0,1,2,1,0", "Frames order mismatch");
+    });
+
+    test("manifest.txt round-trip", () => {
+      const sample = [
+        { name: "AssDance", active: true, minButthurt: 0, maxButthurt: 14, minLevel: 0, maxLevel: 30, weight: 10 },
+        { name: "InactiveAnim", active: false, minButthurt: 0, maxButthurt: 14, minLevel: 0, maxLevel: 30, weight: 8 },
+      ];
+      const text = buildManifestTxt(sample);
+      const parsed = parseManifestTxt(text);
+      assert(parsed.size === 1, `Expected 1 active entry, got ${parsed.size}`);
+      assert(parsed.has("AssDance") && parsed.get("AssDance").weight === 10, "Manifest entry mismatch");
+    });
+
+    test("meta.txt Duration update preserves other fields", () => {
+      const orig = "Filetype: Flipper Animation\nWidth: 128\nHeight: 64\nDuration: 3600\nActive cooldown: 7\n";
+      const updated = updateMetaDuration(orig, 60);
+      assert(updated.includes("Duration: 60"), "Duration not updated");
+      assert(updated.includes("Active cooldown: 7"), "Other fields not preserved");
+    });
+
+    const summary = failed === 0 ? `ALL ${logs.length} TESTS PASSED` : `${failed} TEST(S) FAILED`;
+    document.getElementById("out").textContent = logs.join("\n") + "\n\n" + summary;
+    document.title = summary;
+  </script>
+</body>
+</html>

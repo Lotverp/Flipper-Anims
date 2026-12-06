@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0c0c0e" />
+  <meta name="description" content="Manage, preview, and install Flipper Zero animations directly over USB via Web Serial." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Flipper Anims" />
+  <meta property="og:description" content="Browser-native Flipper Zero animation manager and community animation catalog over Web Serial USB." />
+  <meta property="og:url" content="https://lotverp.github.io/Flipper-Anims/" />
+  <title>Flipper Anims</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <div class="brand">
+          <img src="./favicon.svg" alt="" class="brand-logo" width="28" height="28" />
+          <span class="brand-name">Flipper Anims</span>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Main sections">
+          <button id="navMyFlipper" class="nav-tab active" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="2" y="6" width="20" height="12" rx="2.5" />
+              <rect x="5" y="9" width="8" height="6" rx="1" />
+              <circle cx="17.5" cy="11" r="1" fill="currentColor" stroke="none" />
+              <circle cx="17.5" cy="14" r="1" fill="currentColor" stroke="none" />
+            </svg>
+            My Flipper
+          </button>
+          <button id="navStore" class="nav-tab" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+            More animation
+            <span id="navStoreCount" class="nav-badge">360</span>
+          </button>
+        </nav>
+
+        <span class="header-divider" aria-hidden="true"></span>
+
+        <div id="deviceBar" class="device-bar disconnected">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="deviceName" class="device-name">Disconnected</span>
+          <span id="deviceSub" class="device-sub">No USB device</span>
+          <button id="btnConnectToggle" class="btn btn-sm" type="button">Connect</button>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div id="rootSelectWrap" hidden>
+          <label for="rootSelect" class="sr-only">Flipper directory</label>
+          <select id="rootSelect" class="input select-sm"></select>
+        </div>
+
+        <button id="btnAddAnim" class="btn" type="button" disabled>Add animations</button>
+        <button id="btnReboot" class="btn btn-reboot" type="button" hidden
+          title="Reboot Flipper OS to reload animations">Reboot to apply changes</button>
+        <button id="btnSave" class="btn btn-primary btn-sm" type="button" hidden>
+          <span id="btnSaveLabel">Save manifest</span>
+          <span id="unsavedDot" class="unsaved-dot" hidden></span>
+        </button>
+
+        <a href="https://buymeacoffee.com/lotverp" target="_blank" rel="noopener noreferrer" class="btn btn-support">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+          Support me
+        </a>
+
+        <a href="https://github.com/Lotverp/Flipper-Anims" target="_blank" rel="noopener noreferrer" class="btn btn-github" title="View source on GitHub" aria-label="GitHub Repository">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.04 11.04 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.07.79 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z" />
+          </svg>
+          GitHub
+        </a>
+      </div>
+    </header>
+
+    <!-- Main -->
+    <main class="main">
+      <!-- Disconnected Screen -->
+      <section id="heroConnect" class="connect-view">
+        <div class="connect-panel">
+          <div class="connect-screen" aria-hidden="true">
+            <span>FLIPPER ZERO // USB SERIAL</span>
+          </div>
+          <h1 id="heroTitle">Connect Flipper Zero</h1>
+          <p id="heroDesc">
+            Connect via USB cable to inspect, enable, disable, upload, or delete animations directly on the SD card.
+            Runs locally in your browser with no server.
+          </p>
+
+          <div id="browserWarning" class="alert alert-warn" hidden>
+            <strong>Web Serial API is not available in this browser.</strong>
+            Open this page in Chrome, Brave, Chromium, Edge, or Opera.
+          </div>
+
+          <div class="connect-actions">
+            <button id="btnHeroConnect" class="btn btn-primary" type="button">Connect USB device</button>
+          </div>
+
+          <ul class="connect-notes">
+            <li>Close <code>qFlipper</code> or <code>qUnleashed</code> first so the serial port is free.</li>
+            <li>After authorizing once, your Flipper reconnects automatically when plugged in.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Workspace -->
+      <section id="workspace" class="workspace" hidden>
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <input id="searchInput" class="input search-input" type="search" placeholder="Filter by name..."
+              autocomplete="off" />
+
+            <div class="segmented" role="tablist" aria-label="Filter status">
+              <button class="seg-btn active" type="button" data-filter="all">All <span id="countAll"
+                  class="seg-count">0</span></button>
+              <button class="seg-btn" type="button" data-filter="active">Active <span id="countActive"
+                  class="seg-count">0</span></button>
+              <button class="seg-btn" type="button" data-filter="inactive">Inactive <span id="countInactive"
+                  class="seg-count">0</span></button>
+            </div>
+          </div>
+
+          <div class="toolbar-right">
+            <span class="toolbar-hint">Shift+Click to multi-select</span>
+
+            <div class="cycle-control" title="Set how often active animations cycle (writes Duration to meta.txt)">
+              <select id="cycleSelect" class="input select-sm" aria-label="Cycle interval for active animations">
+                <option value="">Cycle every...</option>
+                <option value="60">Cycle: 1 min</option>
+                <option value="300">Cycle: 5 min</option>
+                <option value="900">Cycle: 15 min</option>
+                <option value="1800">Cycle: 30 min</option>
+                <option value="3600">Cycle: 1 hour (default)</option>
+                <option value="custom">Cycle: Custom...</option>
+              </select>
+            </div>
+
+            <select id="sortSelect" class="input select-sm" aria-label="Sort order">
+              <option value="active_first">Sort: Active first</option>
+              <option value="name_asc">Sort: Name (A–Z)</option>
+              <option value="weight_desc">Sort: Weight (high–low)</option>
+            </select>
+
+            <div class="dropdown">
+              <button id="btnBulkMenu" class="btn btn-sm" type="button">Actions ▾</button>
+              <div id="bulkMenu" class="dropdown-menu" hidden>
+                <button class="dropdown-item" type="button" data-bulk="select_all">Select all visible</button>
+                <button class="dropdown-item" type="button" data-bulk="activate_filtered">Enable all visible</button>
+                <button class="dropdown-item" type="button" data-bulk="deactivate_filtered">Disable all visible</button>
+                <div class="dropdown-sep"></div>
+                <button class="dropdown-item" type="button" data-bulk="levels_all">Set levels 0–30 for all</button>
+                <button class="dropdown-item" type="button" data-bulk="weight_all">Set weight for all...</button>
+                <div class="dropdown-sep"></div>
+                <button class="dropdown-item" type="button" data-bulk="preview_manifest">View / export
+                  manifest.txt</button>
+                <button class="dropdown-item" type="button" data-bulk="refresh_flipper">Reload from Flipper</button>
+                <button class="dropdown-item" type="button" data-bulk="clear_cache">Clear preview cache</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="infoBanner" class="alert alert-info" hidden></div>
+
+        <div id="loadingBox" class="loading-row" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="loadingText">Reading directory...</span>
+        </div>
+
+        <div id="animGrid" class="anim-grid"></div>
+      </section>
+
+      <!-- More animation View -->
+      <section id="storeView" class="store-view" hidden>
+        <div class="store-header">
+          <div>
+            <h1 class="store-title">More animation</h1>
+            <p class="store-sub">Community Flipper Zero animations from GitHub — live OLED previews &amp; 1-click USB install.</p>
+          </div>
+          <span id="storeCountLabel" class="tag">360 animations</span>
+        </div>
+
+        <div id="storeCategories" class="cat-tabs" role="tablist" aria-label="Categories"></div>
+        <div id="storeGenres" class="genre-bar" hidden></div>
+
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <input id="storeSearch" class="input search-input" type="search" placeholder="Search name, genre, or author..." autocomplete="off" />
+          </div>
+          <div class="toolbar-right">
+            <span class="toolbar-hint">Shift+Click to install multiple</span>
+            <select id="storeSort" class="input select-sm" aria-label="Sort store">
+              <option value="category">Sort: Category</option>
+              <option value="name_asc">Sort: Name (A–Z)</option>
+              <option value="size_asc">Sort: Smallest first</option>
+              <option value="frames_desc">Sort: Most frames</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="storeLoading" class="loading-row" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Loading GitHub catalog...</span>
+        </div>
+
+        <div id="storeGrid" class="anim-grid"></div>
+      </section>
+    </main>
+
+    <!-- Floating Bottom Dock (Selection Bar + Store Selection Bar + Unsaved Bar + Reboot Bar) -->
+    <div class="bottom-dock">
+      <div id="storeSelectionBar" class="selection-bar" hidden>
+        <div class="selection-bar-left">
+          <strong id="storeSelCount">0 selected</strong>
+          <button id="btnStoreSelClear" class="btn btn-sm btn-ghost" type="button">Clear</button>
+        </div>
+        <div id="storeInstallProgress" class="store-inline-progress" hidden>
+          <span id="storeInstallText" class="mono">Installing...</span>
+          <div class="progress-track" style="width:120px;">
+            <div id="storeInstallFill" class="progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="selection-bar-right">
+          <button id="btnStoreSelInstall" class="btn btn-sm btn-primary" type="button">Install selected</button>
+        </div>
+      </div>
+      <div id="selectionBar" class="selection-bar" hidden>
+        <div class="selection-bar-left">
+          <strong id="selectionCount">0 selected</strong>
+          <button id="btnSelAll" class="btn btn-sm btn-ghost" type="button">Select all</button>
+          <button id="btnSelClear" class="btn btn-sm btn-ghost" type="button">Clear</button>
+        </div>
+        <div class="selection-bar-right">
+          <button id="btnSelEnable" class="btn btn-sm" type="button">Enable</button>
+          <button id="btnSelDisable" class="btn btn-sm" type="button">Disable</button>
+          <button id="btnSelDelete" class="btn btn-sm btn-danger" type="button">Delete selected</button>
+        </div>
+      </div>
+
+      <div id="unsavedBar" class="unsaved-bar" hidden>
+        <span id="unsavedBarText">Unsaved manifest changes</span>
+        <div class="unsaved-bar-actions">
+          <button id="btnDiscard" class="btn btn-sm btn-ghost" type="button">Discard</button>
+          <button id="btnSaveBar" class="btn btn-sm btn-primary" type="button">Save to Flipper</button>
+        </div>
+      </div>
+
+      <div id="rebootBar" class="reboot-bar" hidden>
+        <span>Changes written to SD card</span>
+        <button id="btnRebootBar" class="btn btn-sm btn-reboot" type="button">Reboot to apply changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Animation Inspector -->
+  <div id="detailModal" class="modal-backdrop" hidden>
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="detailTitle" class="modal-title">Animation</h2>
+          <p id="detailSubtitle" class="modal-sub">128×64</p>
+        </div>
+        <button class="icon-btn" type="button" data-close="detailModal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="oled-stage">
+          <canvas id="detailCanvas" width="128" height="64"></canvas>
+          <div class="oled-stage-bar">
+            <button id="btnDetailPlayPause" class="btn btn-sm" type="button">Pause</button>
+            <span id="detailFrameInfo" class="mono">Frame 1/1</span>
+          </div>
+        </div>
+
+        <div class="form-stack">
+          <div class="form-switch-row">
+            <div>
+              <div class="form-label-strong">Active in manifest</div>
+              <div class="form-help">Include this animation in the Flipper rotation.</div>
+            </div>
+            <label class="switch">
+              <input id="detailActive" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="form-field">
+            <label for="detailWeight">Weight: <strong id="detailWeightVal">8</strong> / 14</label>
+            <input id="detailWeight" type="range" min="0" max="14" value="8" />
+          </div>
+
+          <div class="form-field">
+            <label for="detailDuration">Cycle duration in <code>meta.txt</code> (seconds before switching)</label>
+            <div class="duration-row">
+              <input id="detailDuration" class="input" type="number" min="15" max="86400" value="3600" />
+              <div class="duration-presets">
+                <button type="button" class="btn btn-sm js-dur-preset" data-sec="15">15s</button>
+                <button type="button" class="btn btn-sm js-dur-preset" data-sec="30">30s</button>
+                <button type="button" class="btn btn-sm js-dur-preset" data-sec="60">1m</button>
+                <button type="button" class="btn btn-sm js-dur-preset" data-sec="300">5m</button>
+                <button type="button" class="btn btn-sm js-dur-preset" data-sec="1800">30m</button>
+                <button type="button" class="btn btn-sm js-dur-preset" data-sec="3600">1h</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-two">
+            <div class="form-field">
+              <label for="detailMinLevel">Min level (0–30)</label>
+              <input id="detailMinLevel" class="input" type="number" min="0" max="30" />
+            </div>
+            <div class="form-field">
+              <label for="detailMaxLevel">Max level (0–30)</label>
+              <input id="detailMaxLevel" class="input" type="number" min="0" max="30" />
+            </div>
+          </div>
+
+          <div class="form-two">
+            <div class="form-field">
+              <label for="detailMinButthurt">Min butthurt (0–14)</label>
+              <input id="detailMinButthurt" class="input" type="number" min="0" max="14" />
+            </div>
+            <div class="form-field">
+              <label for="detailMaxButthurt">Max butthurt (0–14)</label>
+              <input id="detailMaxButthurt" class="input" type="number" min="0" max="14" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer between">
+        <div class="footer-right">
+          <button id="btnDetailDelete" class="btn btn-danger" type="button">Delete from SD</button>
+          <button id="btnDetailPermanent" class="btn" type="button" title="Disable all other animations in this folder so this one stays permanently">Set permanent</button>
+        </div>
+        <div class="footer-right">
+          <button class="btn btn-ghost" type="button" data-close="detailModal">Cancel</button>
+          <button id="btnDetailApply" class="btn btn-primary" type="button">Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Import Animations -->
+  <div id="addModal" class="modal-backdrop" hidden>
+    <div class="modal modal-xl" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="addModalTitle" class="modal-title">Add animations</h2>
+          <p class="modal-sub">Target directory: <code id="addTargetRoot">/ext/dolphin</code></p>
+        </div>
+        <button class="icon-btn" type="button" data-close="addModal" aria-label="Close">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="dropZone" class="drop-zone">
+          <div class="drop-title">Drop animation folders or an entire pack here</div>
+          <p class="drop-sub">
+            Supports individual folders or parent directories like <code>asset_packs</code> / <code>dolphin</code> with
+            <code>meta.txt</code> and <code>frame_*.bm</code> or <code>frame_*.png</code> (PNGs are auto-converted to
+            <code>.bm</code>).
+          </p>
+          <button id="btnPickDirectory" class="btn" type="button">Browse folder...</button>
+          <input id="fallbackFolderInput" type="file" webkitdirectory directory multiple hidden />
+        </div>
+
+        <div id="importBrowser" class="import-browser" hidden>
+          <div class="import-toolbar">
+            <input id="importSearch" class="input search-input" type="search"
+              placeholder="Filter local animations..." />
+            <select id="importGroupSelect" class="input select-sm"></select>
+            <button id="btnSelectAllNew" class="btn btn-sm" type="button">Select new</button>
+            <button id="btnClearSelection" class="btn btn-sm btn-ghost" type="button">Clear</button>
+          </div>
+          <div id="importGrid" class="local-grid"></div>
+        </div>
+
+        <div id="uploadProgressWrap" class="progress-panel" hidden>
+          <div class="progress-head">
+            <span id="uploadProgressText">Uploading...</span>
+            <span id="uploadProgressPct" class="mono">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="uploadProgressFill" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer between">
+        <label class="checkbox-label">
+          <input id="addActivateNow" type="checkbox" checked />
+          Enable immediately in <code>manifest.txt</code> (levels 0–30, weight 8)
+        </label>
+        <div class="footer-right">
+          <button class="btn btn-ghost" type="button" data-close="addModal">Close</button>
+          <button id="btnConfirmImport" class="btn btn-primary" type="button" disabled>Upload selected (0)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Manifest Preview -->
+  <div id="manifestModal" class="modal-backdrop" hidden>
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="manifestModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="manifestModalTitle" class="modal-title">manifest.txt</h2>
+          <p id="manifestMeta" class="modal-sub">0 active animations</p>
+        </div>
+        <button class="icon-btn" type="button" data-close="manifestModal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <pre id="manifestCode" class="code-box"></pre>
+      </div>
+      <div class="modal-footer">
+        <button id="btnDownloadManifest" class="btn btn-ghost" type="button">Download .txt</button>
+        <button id="btnCopyManifest" class="btn" type="button">Copy</button>
+        <button class="btn btn-primary" type="button" data-close="manifestModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Delete Confirmation (Single or Multi-Select) -->
+  <div id="deleteModal" class="modal-backdrop" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+      <div class="modal-header">
+        <h2 id="deleteModalTitle" class="modal-title">Delete animations?</h2>
+        <button class="icon-btn" type="button" data-close="deleteModal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <p id="deleteSummary" class="delete-summary"></p>
+        <ul id="deleteList" class="delete-list"></ul>
+        <div id="deleteProgressWrap" class="progress-panel" hidden>
+          <div class="progress-head">
+            <span id="deleteProgressText">Deleting...</span>
+            <span id="deleteProgressPct" class="mono">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="deleteProgressFill" class="progress-fill danger" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelDelete" class="btn btn-ghost" type="button" data-close="deleteModal">Cancel</button>
+        <button id="btnConfirmDelete" class="btn btn-danger" type="button">Delete permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Store Animation Preview -->
+  <div id="storePreviewModal" class="modal-backdrop" hidden>
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="storePreviewTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="storePreviewTitle" class="modal-title">Animation Preview</h2>
+          <p id="storePreviewSub" class="modal-sub"></p>
+        </div>
+        <button class="icon-btn" type="button" data-close="storePreviewModal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="oled-stage">
+          <canvas id="storePreviewCanvas" width="128" height="64"></canvas>
+        </div>
+        <div class="store-preview-meta">
+          <div>Folder name: <code id="storePreviewFolder"></code></div>
+          <div>GitHub repo: <a id="storePreviewRepo" href="#" target="_blank" rel="noopener noreferrer" class="ext-link"></a></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" type="button" data-close="storePreviewModal">Close</button>
+        <button id="btnStorePreviewInstall" class="btn btn-primary" type="button">Install to Flipper</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+
+</html>
