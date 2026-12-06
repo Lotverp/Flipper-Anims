@@ -15,6 +15,7 @@ const REPOS = [
   { repo: "stopoxy/FZAnimations", branch: "main" },
   { repo: "DoobTheGoober/FlipperZeroAnimation", branch: "main" },
   { repo: "Kf637/Animations-for-Flipper-Zero", branch: "main" },
+  { repo: "mnenkov/flipper-zero-animations", branch: "main" },
 ];
 
 const NSFW_BLOCKLIST = [

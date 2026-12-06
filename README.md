@@ -46,8 +46,8 @@ Runs **100% client-side** in your browser — no backend server, no installation
 - Use the floating bottom selection dock to **Enable**, **Disable**, or **Delete selected** animations (including `meta.txt` / `.bm` folders on SD and `manifest.txt` cleanup) in one batch.
 - Keyboard shortcuts: `Delete` / `Backspace` to delete selected items, `Esc` to clear selection or close modals.
 
-### 6. More animation (Community Catalog)
-- Browse **360 pre-compiled `.bm` animations** indexed from 8 public GitHub repositories across 9 categories (`Cyber & Hacking`, `Gaming`, `Flipper Classics`, `Anime & Manga`, `Movies & TV`, `Cars & Synthwave`, `Retro & Pixel Art`, `Animals & Characters`, `Memes & Pop`) and sub-genres.
+### 6. More animations (Community Catalog)
+- Browse **442 pre-compiled `.bm` animations** indexed from 9 public GitHub repositories across 9 categories (`Cyber & Hacking`, `Gaming`, `Flipper Classics`, `Anime & Manga`, `Movies & TV`, `Cars & Synthwave`, `Retro & Pixel Art`, `Animals & Characters`, `Memes & Pop`) and sub-genres.
 - Live animated OLED previews stream directly from `raw.githubusercontent.com` and are cached in IndexedDB.
 - Install single animations in 1 click or **`Shift+Click`** multiple animations to batch-install them directly to your Flipper's SD card and `manifest.txt`.
 
@@ -108,7 +108,7 @@ Flipper-Anims/
 ├── css/
 │   └── styles.css              # Hardware-tool stylesheet
 ├── data/
-│   └── store-catalog.json      # Indexed community animation catalog (360 items)
+│   └── store-catalog.json      # Indexed community animation catalog (442 items)
 ├── scripts/
 │   ├── build-catalog.mjs       # GitHub catalog indexer (Node 18+ ESM)
 │   └── dev-server.mjs          # Zero-dependency static dev server
@@ -127,7 +127,7 @@ Flipper-Anims/
 │   ├── utils/
 │   │   └── format.js           # Shared HTML escaping & byte formatting helpers
 │   └── ui/
-│       ├── animationStore.js   # More animation catalog & 1-click installer
+│       ├── animationStore.js   # More animations catalog & 1-click installer
 │       ├── oledCanvas.js       # Cached-ImageData 128×64 OLED renderer & rAF loop
 │       ├── fileImport.js       # Local folder scanner & Drag & Drop importer
 │       └── toast.js            # Toast notification manager
@@ -144,4 +144,4 @@ Flipper-Anims/
 Copyright (c) 2026 **Lotverp** — **All Rights Reserved**.  
 See [`LICENSE`](LICENSE) for full terms. No permission is granted to use, copy, modify, or distribute this source code without prior explicit written permission.
 
-*(Third-party community animations listed in **More animation** remain the property of their respective authors on GitHub.)*
+*(Third-party community animations listed in **More animations** remain the property of their respective authors on GitHub.)*
