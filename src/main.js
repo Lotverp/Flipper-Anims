@@ -1,5 +1,5 @@
 import { decodeBm, inspectBm, sanitizeBmForFlipper } from "./codec/bmCodec.js";
-import { buildManifestTxt, parseManifestTxt, parseMetaTxt, updateMetaDuration } from "./codec/manifest.js";
+import { buildManifestTxt, isSystemAnimation, parseManifestTxt, parseMetaTxt, updateMetaDuration } from "./codec/manifest.js";
 import { bytesToString, stringToBytes } from "./protocol/protobuf.js";
 import { FlipperRpcClient, isWebSerialSupported } from "./protocol/flipperRpc.js";
 import { createStore, snapshotAnimations } from "./state/store.js";
@@ -49,7 +49,10 @@ const ui = {
   countAll: $("countAll"),
   countActive: $("countActive"),
   countInactive: $("countInactive"),
+  countSystem: $("countSystem"),
   cycleSelect: $("cycleSelect"),
+  cycleCustomInput: $("cycleCustomInput"),
+  btnCycleApply: $("btnCycleApply"),
   sortSelect: $("sortSelect"),
   btnBulkMenu: $("btnBulkMenu"),
   bulkMenu: $("bulkMenu"),
@@ -88,6 +91,7 @@ const ui = {
   detailMaxButthurt: $("detailMaxButthurt"),
   btnDetailDelete: $("btnDetailDelete"),
   btnDetailPermanent: $("btnDetailPermanent"),
+  btnDetailSetNow: $("btnDetailSetNow"),
   btnDetailApply: $("btnDetailApply"),
 
   addAnimsView: $("addAnimsView"),
@@ -275,8 +279,8 @@ function updateInfoBanner() {
     ui.infoBanner.innerHTML = `
       <span>
         ${crashCount > 0
-          ? `<strong>Crash risk detected:</strong> ${names}${extra} contain(s) oversized/corrupt <code>.bm</code> frames (&gt;1028 B) that cause <code>furi_check failed</code> on Flipper Zero.`
-          : `<strong>Frame size mismatch:</strong> ${names}${extra} contain(s) <code>.bm</code> frames that do not match <code>meta.txt</code> dimensions.`}
+        ? `<strong>Crash risk detected:</strong> ${names}${extra} contain(s) oversized/corrupt <code>.bm</code> frames (&gt;1028 B) that cause <code>furi_check failed</code> on Flipper Zero.`
+        : `<strong>Frame size mismatch:</strong> ${names}${extra} contain(s) <code>.bm</code> frames that do not match <code>meta.txt</code> dimensions.`}
       </span>
       <button type="button" class="btn btn-sm ${crashCount > 0 ? "btn-danger" : "btn-ghost"} js-repair-all">
         Repair ${broken.length === 1 ? broken[0].name : `all (${broken.length})`}
@@ -289,6 +293,20 @@ function updateInfoBanner() {
 
   ui.infoBanner.className = "alert alert-info";
   const isUnleashed = store.device.firmwareFork.toLowerCase().includes("unleashed");
+  if (store.filter === "system") {
+    const sysAnims = store.animations.filter((a) => isSystemAnimation(a.name));
+    if (sysAnims.length > 0) {
+      ui.infoBanner.hidden = false;
+      ui.infoBanner.innerHTML = `
+        <span><strong>System animations (${sysAnims.length}):</strong> Stock firmware animations reinstalled on SD after firmware updates.</span>
+        <button type="button" class="btn btn-sm btn-danger js-delete-system">Delete all system (${sysAnims.length})</button>
+      `;
+      ui.infoBanner.querySelector(".js-delete-system")?.addEventListener("click", () => {
+        openDeleteModal(sysAnims.map((a) => a.id));
+      });
+      return;
+    }
+  }
   if (store.currentRoot === ALL_ROOTS) {
     ui.infoBanner.hidden = false;
     ui.infoBanner.innerHTML = `Showing all <strong>${store.animations.length} animations</strong> across ${store.roots.length} folders. New uploads go to <code>/ext/dolphin</code>.`;
@@ -303,9 +321,11 @@ function updateInfoBanner() {
 function updateCounters() {
   const total = store.animations.length;
   const active = store.animations.filter((a) => a.active).length;
+  const system = store.animations.filter((a) => isSystemAnimation(a.name)).length;
   ui.countAll.textContent = String(total);
   ui.countActive.textContent = String(active);
   ui.countInactive.textContent = String(total - active);
+  if (ui.countSystem) ui.countSystem.textContent = String(system);
 }
 
 // Multi-Selection (Shift+Click range + Checkbox + Ctrl/Cmd+Click)
@@ -816,6 +836,7 @@ function getFilteredAnimations() {
   const list = store.animations.filter((a) => {
     if (store.filter === "active" && !a.active) return false;
     if (store.filter === "inactive" && a.active) return false;
+    if (store.filter === "system" && !isSystemAnimation(a.name)) return false;
     if (q && !a.name.toLowerCase().includes(q) && !a.rootLabel.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -940,10 +961,16 @@ function renderGrid() {
         <div class="card-meta-row">
           <div class="card-tags">
             ${showRootTag ? `<span class="tag tag-root" title="${escapeHtml(anim.root)}">${escapeHtml(anim.rootLabel)}</span>` : ""}
+            ${isSystemAnimation(anim.name) ? `<span class="tag tag-system" title="Stock firmware animation">System</span>` : ""}
             <span class="tag js-lvl-tag ${anim.active ? "tag-active" : ""}">L${anim.minLevel}–${anim.maxLevel}</span>
             <span class="tag js-size-tag">${anim.width}×${anim.height}</span>
           </div>
           <div class="card-actions">
+            <button class="icon-btn js-set-now" type="button" title="Set immediately (Save &amp; Reboot Flipper)" ${!anim.hasMeta ? "disabled" : ""}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
+            </button>
             <button class="icon-btn js-pin ${isSoleActive ? "is-pinned" : ""}" type="button" title="${isSoleActive ? "Permanent (only active animation in folder)" : "Set as permanent animation"}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="${isSoleActive ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2">
                 <path d="M12 17v5"/>
@@ -1019,6 +1046,7 @@ function renderGrid() {
       openDetailModal(anim.id);
     });
 
+    card.querySelector(".js-set-now").addEventListener("click", () => setAnimationImmediately(anim.id));
     card.querySelector(".js-pin").addEventListener("click", () => pinAsPermanent(anim.id));
     card.querySelector(".js-edit").addEventListener("click", () => openDetailModal(anim.id));
     card.querySelector(".js-delete").addEventListener("click", () => openDeleteModal([anim.id]));
@@ -1140,11 +1168,11 @@ async function repairAllBrokenAnimations(triggerBtn = null) {
 }
 
 async function saveManifest() {
-  if (!rpc.isConnected) return;
+  if (!rpc.isConnected) return false;
   const activeAnims = store.animations.filter((a) => a.active);
   if (activeAnims.length > 0 && activeAnims.every((a) => Number(a.weight) <= 0)) {
     toast.show("At least one active animation must have Weight > 0 (otherwise Flipper will crash).", "error", 5000);
-    return;
+    return false;
   }
   const activeCrashRisk = activeAnims.filter((a) => a.bmIssue?.severity === "crash");
   if (activeCrashRisk.length > 0) {
@@ -1192,8 +1220,10 @@ async function saveManifest() {
       "success",
       4000
     );
+    return true;
   } catch (err) {
     toast.show(`Save failed: ${err.message}`, "error", 5000);
+    return false;
   } finally {
     ui.btnSave.disabled = false;
     ui.btnSaveBar.disabled = false;
@@ -1310,9 +1340,9 @@ async function rebootFlipper() {
 }
 
 // Detail Inspector Modal
-function pinAsPermanent(id) {
+function applySoleAnimation(id) {
   const target = store.animations.find((a) => a.id === id);
-  if (!target || !target.hasMeta) return;
+  if (!target || !target.hasMeta) return null;
 
   for (const a of store.animations) {
     if (a.root === target.root) {
@@ -1325,6 +1355,12 @@ function pinAsPermanent(id) {
   target.minButthurt = 0;
   target.maxButthurt = 14;
   target.weight = 14;
+  return target;
+}
+
+function pinAsPermanent(id) {
+  const target = applySoleAnimation(id);
+  if (!target) return;
 
   renderGrid();
   toast.show(
@@ -1332,6 +1368,28 @@ function pinAsPermanent(id) {
     "success",
     4500
   );
+}
+
+async function setAnimationImmediately(id) {
+  if (!rpc.isConnected) {
+    toast.show("Connect your Flipper Zero first.", "warn");
+    return;
+  }
+  const target = applySoleAnimation(id);
+  if (!target) return;
+
+  renderGrid();
+  const saved = await saveManifest();
+  if (!saved) return;
+
+  try {
+    store.needsReboot = false;
+    updateRebootState();
+    await rpc.reboot(0);
+    toast.show(`"${target.name}" set! Rebooting Flipper Zero...`, "success", 5000);
+  } catch (err) {
+    toast.show(`Saved manifest, but reboot failed: ${err.message}`, "error", 5000);
+  }
 }
 
 async function writeAnimDuration(anim, seconds) {
@@ -1359,21 +1417,36 @@ async function writeAnimDuration(anim, seconds) {
 
 async function applyCycleDurationToActive(seconds) {
   if (!rpc.isConnected) return;
-  const targets = store.animations.filter((a) => a.active && a.hasMeta);
+  const sec = Math.max(1, Math.min(86400, Math.round(Number(seconds) || 0)));
+  if (!Number.isFinite(sec) || sec <= 0) return;
+
+  const hasSelection = store.selectedIds.size > 0;
+  const targets = hasSelection
+    ? store.animations.filter((a) => store.selectedIds.has(a.id) && a.hasMeta)
+    : store.animations.filter((a) => a.active && a.hasMeta);
+
   if (targets.length === 0) {
-    toast.show("No active animations to update cycle interval.", "warn");
+    toast.show(
+      hasSelection
+        ? "Selected animations have no meta.txt to update."
+        : "No active animations to update cycle interval.",
+      "warn"
+    );
     return;
   }
 
   ui.cycleSelect.disabled = true;
+  if (ui.cycleCustomInput) ui.cycleCustomInput.disabled = true;
+  if (ui.btnCycleApply) ui.btnCycleApply.disabled = true;
   let updated = 0;
   let failed = 0;
 
   try {
-    toast.show(`Updating cycle interval (${seconds}s) for ${targets.length} active animations...`, "info", 3000);
+    const scopeLabel = hasSelection ? "selected" : "active";
+    toast.show(`Updating cycle interval (${sec}s) for ${targets.length} ${scopeLabel} animation(s)...`, "info", 3000);
     for (const anim of targets) {
       try {
-        await writeAnimDuration(anim, seconds);
+        await writeAnimDuration(anim, sec);
         updated++;
       } catch {
         failed++;
@@ -1382,15 +1455,17 @@ async function applyCycleDurationToActive(seconds) {
     if (updated > 0) {
       store.needsReboot = true;
       updateRebootState();
-      const label = seconds >= 3600 ? `${(seconds / 3600).toFixed(seconds % 3600 ? 1 : 0)}h` : seconds >= 60 ? `${Math.round(seconds / 60)}m` : `${seconds}s`;
+      const label = sec >= 3600 ? `${(sec / 3600).toFixed(sec % 3600 ? 1 : 0)}h` : sec >= 60 && sec % 60 === 0 ? `${sec / 60}m` : `${sec}s`;
       toast.show(
-        `Set cycle interval to ${label} for ${updated} active animation(s). Reboot to apply.`,
+        `Set cycle interval to ${label} for ${updated} ${scopeLabel} animation(s). Reboot to apply.`,
         failed ? "warn" : "success",
         5000
       );
     }
   } finally {
     ui.cycleSelect.disabled = false;
+    if (ui.cycleCustomInput) ui.cycleCustomInput.disabled = false;
+    if (ui.btnCycleApply) ui.btnCycleApply.disabled = false;
   }
 }
 
@@ -1424,7 +1499,7 @@ function openDetailModal(id) {
           ui.detailDuration.value = String(meta.duration);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }
 
   const key = cacheKey(anim.root, anim.name);
@@ -1991,6 +2066,7 @@ function wireEvents() {
       document.querySelectorAll(".segmented .seg-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       store.filter = btn.dataset.filter;
+      updateInfoBanner();
       renderGrid();
     });
   });
@@ -1998,21 +2074,30 @@ function wireEvents() {
   ui.cycleSelect.addEventListener("change", async () => {
     const val = ui.cycleSelect.value;
     if (!val) return;
-    let sec = 0;
-    if (val === "custom") {
-      const input = prompt("Cycle interval in seconds (30 to 86400):", "60");
-      if (input === null) {
-        ui.cycleSelect.value = "";
-        return;
-      }
-      sec = Math.max(30, Math.min(86400, parseInt(input, 10) || 60));
-    } else {
-      sec = parseInt(val, 10);
-    }
+    const sec = parseInt(val, 10);
     if (Number.isFinite(sec) && sec > 0) {
+      if (ui.cycleCustomInput) ui.cycleCustomInput.value = String(sec);
       await applyCycleDurationToActive(sec);
     }
     ui.cycleSelect.value = "";
+  });
+
+  const applyCustomCycle = async () => {
+    const raw = parseInt(ui.cycleCustomInput?.value || "", 10);
+    if (!Number.isFinite(raw) || raw < 1) {
+      toast.show("Enter a valid duration in seconds (1–86400).", "warn");
+      return;
+    }
+    const sec = Math.max(1, Math.min(86400, raw));
+    if (ui.cycleCustomInput) ui.cycleCustomInput.value = String(sec);
+    await applyCycleDurationToActive(sec);
+  };
+  ui.btnCycleApply?.addEventListener("click", applyCustomCycle);
+  ui.cycleCustomInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      applyCustomCycle();
+    }
   });
 
   ui.sortSelect.addEventListener("change", () => {
@@ -2070,9 +2155,21 @@ function wireEvents() {
         renderGrid();
         toast.show("Disabled all visible animations", "info");
       } else if (act === "levels_all") {
-        store.animations.forEach((a) => { a.minLevel = 0; a.maxLevel = 30; });
+        store.animations.forEach((a) => {
+          a.minLevel = 0;
+          a.maxLevel = 30;
+          a.minButthurt = 0;
+          a.maxButthurt = 14;
+        });
         renderGrid();
-        toast.show("Set levels 0–30 for all animations", "success");
+        toast.show("Set levels 0–30 & butthurt 0–14 for all animations", "success");
+      } else if (act === "delete_system") {
+        const sys = store.animations.filter((a) => isSystemAnimation(a.name));
+        if (sys.length === 0) {
+          toast.show("No system animations found on SD", "info");
+        } else {
+          openDeleteModal(sys.map((a) => a.id));
+        }
       } else if (act === "weight_all") {
         const val = prompt("Set weight (0–14) for all animations:", "8");
         if (val !== null) {
@@ -2129,6 +2226,12 @@ function wireEvents() {
     if (!id) return;
     closeDetailModal();
     pinAsPermanent(id);
+  });
+  ui.btnDetailSetNow.addEventListener("click", () => {
+    const id = store.detailAnimId;
+    if (!id) return;
+    closeDetailModal();
+    setAnimationImmediately(id);
   });
   ui.btnDetailApply.addEventListener("click", async () => {
     const anim = store.animations.find((a) => a.id === store.detailAnimId);

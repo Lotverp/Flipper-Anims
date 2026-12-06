@@ -574,6 +574,18 @@ code {
   margin-right: 4px;
 }
 
+.cycle-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cycle-sec-input {
+  width: 68px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
 .segmented {
   display: inline-flex;
   background: var(--surface);
@@ -894,6 +906,11 @@ code {
 .tag-active {
   color: #86efac;
   border-color: rgba(34, 197, 94, 0.35);
+}
+
+.tag-system {
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.35);
 }
 
 .tag-danger {

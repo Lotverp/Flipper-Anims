@@ -44,7 +44,7 @@
               <rect x="14" y="14" width="7" height="7" rx="1" />
             </svg>
             More animations
-            <span id="navStoreCount" class="nav-badge">442</span>
+            <span id="navStoreCount" class="nav-badge">733</span>
           </button>
           <button id="navAddAnims" class="nav-tab" type="button">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -150,22 +150,29 @@
                   class="seg-count">0</span></button>
               <button class="seg-btn" type="button" data-filter="inactive">Inactive <span id="countInactive"
                   class="seg-count">0</span></button>
+              <button class="seg-btn" type="button" data-filter="system" title="Stock firmware animations">System <span id="countSystem"
+                  class="seg-count">0</span></button>
             </div>
           </div>
 
           <div class="toolbar-right">
             <span class="toolbar-hint">Shift+Click to multi-select</span>
 
-            <div class="cycle-control" title="Set how often active animations cycle (writes Duration to meta.txt)">
-              <select id="cycleSelect" class="input select-sm" aria-label="Cycle interval for active animations">
+            <div class="cycle-control" title="Set how often animations cycle (writes Duration in seconds to meta.txt; applies to selected animations, or all active if none selected)">
+              <select id="cycleSelect" class="input select-sm" aria-label="Cycle interval preset">
                 <option value="">Cycle every...</option>
+                <option value="5">Cycle: 5 sec</option>
+                <option value="10">Cycle: 10 sec</option>
+                <option value="15">Cycle: 15 sec</option>
+                <option value="30">Cycle: 30 sec</option>
                 <option value="60">Cycle: 1 min</option>
                 <option value="300">Cycle: 5 min</option>
                 <option value="900">Cycle: 15 min</option>
                 <option value="1800">Cycle: 30 min</option>
                 <option value="3600">Cycle: 1 hour (default)</option>
-                <option value="custom">Cycle: Custom...</option>
               </select>
+              <input id="cycleCustomInput" class="input input-sm cycle-sec-input" type="number" min="1" max="86400" placeholder="sec" aria-label="Custom cycle duration in seconds" />
+              <button id="btnCycleApply" class="btn btn-sm" type="button" title="Apply custom seconds to selected (or active) animations">Set s</button>
             </div>
 
             <select id="sortSelect" class="input select-sm" aria-label="Sort order">
@@ -183,6 +190,7 @@
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item" type="button" data-bulk="levels_all">Set levels 0–30 for all</button>
                 <button class="dropdown-item" type="button" data-bulk="weight_all">Set weight for all...</button>
+                <button class="dropdown-item" type="button" data-bulk="delete_system">Delete all system animations...</button>
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item" type="button" data-bulk="preview_manifest">View / export
                   manifest.txt</button>
@@ -210,7 +218,7 @@
             <h1 class="store-title">More animations</h1>
             <p class="store-sub">Community Flipper Zero animations from GitHub — live OLED previews &amp; 1-click USB install.</p>
           </div>
-          <span id="storeCountLabel" class="tag">442 animations</span>
+          <span id="storeCountLabel" class="tag">733 animations</span>
         </div>
 
         <div id="storeCategories" class="cat-tabs" role="tablist" aria-label="Categories"></div>
@@ -527,8 +535,10 @@
           <div class="form-field">
             <label for="detailDuration">Cycle duration in <code>meta.txt</code> (seconds before switching)</label>
             <div class="duration-row">
-              <input id="detailDuration" class="input" type="number" min="15" max="86400" value="3600" />
+              <input id="detailDuration" class="input" type="number" min="1" max="86400" value="3600" />
               <div class="duration-presets">
+                <button type="button" class="btn btn-sm js-dur-preset" data-sec="5">5s</button>
+                <button type="button" class="btn btn-sm js-dur-preset" data-sec="10">10s</button>
                 <button type="button" class="btn btn-sm js-dur-preset" data-sec="15">15s</button>
                 <button type="button" class="btn btn-sm js-dur-preset" data-sec="30">30s</button>
                 <button type="button" class="btn btn-sm js-dur-preset" data-sec="60">1m</button>
@@ -566,6 +576,7 @@
         <div class="footer-right">
           <button id="btnDetailDelete" class="btn btn-danger" type="button">Delete from SD</button>
           <button id="btnDetailPermanent" class="btn" type="button" title="Disable all other animations in this folder so this one stays permanently">Set permanent</button>
+          <button id="btnDetailSetNow" class="btn btn-primary" type="button" title="Set as sole active animation, save manifest.txt, and reboot Flipper Zero immediately">Set now</button>
         </div>
         <div class="footer-right">
           <button class="btn btn-ghost" type="button" data-close="detailModal">Cancel</button>

@@ -33,13 +33,16 @@ Runs **100% client-side** in your browser — no backend server, no installation
 ### 3. Full Animation & Manifest Control
 - **Enable / Disable:** Toggle any animation in or out of `manifest.txt` with instant visual feedback.
 - **Weight (`0–14`):** Adjust the relative probability of each animation appearing in the Flipper's rotation using the inline slider.
-- **Inspector Modal:** Click any OLED preview to open a zoomed player (`Play`/`Pause`) and edit `Min/Max level (0–30)`, `Min/Max butthurt (0–14)`, `Weight`, and `Cycle duration`.
-- **Bulk Actions:** Enable/disable all visible animations, set levels `0–30` or a uniform weight for all animations, and preview, copy, or download `manifest.txt`.
+- **Inspector Modal:** Click any OLED preview to open a zoomed player (`Play`/`Pause`) and edit `Min/Max level (0–30)`, `Min/Max butthurt (0–14)`, `Weight`, and `Cycle duration (1–86400s)` with quick presets (`5s`–`1h`).
+- **System Animations Filter & Cleanup:** Filter stock firmware animations (`Official`, `Momentum`, `Unleashed`) via the **System** tab and remove all reinstalled stock animations from the SD card in one click (**Delete all system** or **Actions ▾ → Delete all system animations...**).
+- **Bulk Actions:** Enable/disable all visible animations, set levels `0–30` and butthurt `0–14` or a uniform weight for all animations, and preview, copy, or download `manifest.txt`.
+- **Crash-Risk Detection & Auto-Repair:** Detects oversized or corrupt `.bm` frames (`>1028 B`) that can trigger `furi_check` crashes on Flipper Zero and repairs them directly on the SD card.
 - **Smart Save & Reboot:** Unsaved changes are tracked in a floating bottom dock; after writing to the SD card, **Reboot to apply changes** appears so you can apply updates in one click.
 
-### 4. Cycle Interval & Permanent Pin
-- **Cycle every...:** Set how often active animations rotate (`1 min`, `5 min`, `15 min`, `30 min`, `1 hour`, or `Custom...` in seconds) by updating `Duration` inside each active animation's `meta.txt`.
-- **Set Permanent (Pin):** Click the pin icon on any card (or **Set permanent** in the inspector) to disable all other animations in that folder and lock your chosen animation across all levels (`0–30`) and states (`0–14`).
+### 4. Cycle Interval, Permanent Pin & Instant Apply
+- **Cycle Interval (Seconds & Presets):** Choose quick presets (`5 sec`, `10 sec`, `15 sec`, `30 sec`, `1 min`–`1 hour`) or enter any custom value in seconds (`1–86400`) inline to update `Duration` in `meta.txt`. Applies to selected animations when a selection is active, or to all active animations otherwise.
+- **Set Permanent (Pin):** Click the pin icon on any card (or **Set permanent** in the inspector) to stage a single animation as the sole active entry in that folder across all levels (`0–30`) and butthurt states (`0–14`).
+- **Set Immediately (⚡ / Set now):** Click the lightning icon on any card (or **Set now** in the inspector) to lock that animation, save `manifest.txt`, and immediately reboot the Flipper Zero in one click.
 
 ### 5. Shift+Click Multi-Select & Batch Delete
 - Select multiple animations using checkboxes, `Ctrl/Cmd+Click`, or **`Shift+Click`** for range selection.
@@ -47,13 +50,20 @@ Runs **100% client-side** in your browser — no backend server, no installation
 - Keyboard shortcuts: `Delete` / `Backspace` to delete selected items, `Esc` to clear selection or close modals.
 
 ### 6. More animations (Community Catalog)
-- Browse **442 pre-compiled `.bm` animations** indexed from 9 public GitHub repositories across 9 categories (`Cyber & Hacking`, `Gaming`, `Flipper Classics`, `Anime & Manga`, `Movies & TV`, `Cars & Synthwave`, `Retro & Pixel Art`, `Animals & Characters`, `Memes & Pop`) and sub-genres.
+- Browse **733 pre-compiled `.bm` animations** indexed from 52 public GitHub repositories across 9 categories (`Cyber & Hacking`, `Gaming`, `Flipper Classics`, `Anime & Manga`, `Movies & TV`, `Cars & Synthwave`, `Retro & Pixel Art`, `Animals & Characters`, `Memes & Pop`) and sub-genres.
 - Live animated OLED previews stream directly from `raw.githubusercontent.com` and are cached in IndexedDB.
 - Install single animations in 1 click or **`Shift+Click`** multiple animations to batch-install them directly to your Flipper's SD card and `manifest.txt`.
 
 ### 7. Local Folder Import & PNG Conversion
 - Click **Add animations** to drag & drop or browse local folders (individual animations or full `asset_packs` / `dolphin` trees).
 - Previews local animations before uploading and automatically converts `frame_*.png` sequences into Flipper-compatible `.bm` files in the browser.
+
+### 8. GIF to Anim Studio
+- Click **GIF to Anim** to convert any animated GIF into a Flipper-ready `128×64` 1-bit `.bm` animation directly in the browser.
+- Includes live OLED preview, resize modes, dithering algorithms, FPS, cycle duration, contrast, brightness, sharpness, and color inversion controls, plus 1-click USB install or ZIP export.
+
+### 9. Create Your Own GIF Guide
+- Click **Create your own GIF** for a built-in workflow and ready-to-copy AI prompt tailored to generating crisp `128×64` pixel-art animations ready for **GIF to Anim**.
 
 ---
 
@@ -108,7 +118,7 @@ Flipper-Anims/
 ├── css/
 │   └── styles.css              # Hardware-tool stylesheet
 ├── data/
-│   └── store-catalog.json      # Indexed community animation catalog (442 items)
+│   └── store-catalog.json      # Indexed community animation catalog (733 items)
 ├── scripts/
 │   ├── build-catalog.mjs       # GitHub catalog indexer (Node 18+ ESM)
 │   └── dev-server.mjs          # Zero-dependency static dev server
@@ -128,6 +138,7 @@ Flipper-Anims/
 │   │   └── format.js           # Shared HTML escaping & byte formatting helpers
 │   └── ui/
 │       ├── animationStore.js   # More animations catalog & 1-click installer
+│       ├── gifStudio.js        # Browser-native GIF → Flipper .bm converter
 │       ├── oledCanvas.js       # Cached-ImageData 128×64 OLED renderer & rAF loop
 │       ├── fileImport.js       # Local folder scanner & Drag & Drop importer
 │       └── toast.js            # Toast notification manager

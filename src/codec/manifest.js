@@ -164,3 +164,55 @@ function clampInt(val, min, max, fallback) {
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, n));
 }
+
+export const SYSTEM_ANIMATION_NAMES = new Set([
+  // Official Flipper Zero firmware (/ext/dolphin)
+  "l1_waves_128x50",
+  "l1_laptop_128x51",
+  "l1_sleep_128x64",
+  "l1_recording_128x51",
+  "l1_furippa1_128x64",
+  "l1_read_books_128x64",
+  "l1_cry_128x64",
+  "l1_boxing_128x64",
+  "l1_mad_fist_128x64",
+  "l1_mods_128x64",
+  "l1_painting_128x64",
+  "l1_leaving_sad_128x64",
+  "l1_senpai_128x64",
+  "l1_kaiju_128x64",
+  "l1_my_dude_128x64",
+  "l2_wake_up_128x64",
+  "l2_furippa2_128x64",
+  "l2_hacking_pc_128x64",
+  "l2_soldering_128x64",
+  "l2_dj_128x64",
+  "l3_furippa3_128x64",
+  "l3_hijack_radio_128x64",
+  "l3_lab_research_128x54",
+  "l1_sad_song_128x64",
+  "l2_coding_in_the_shell_128x64",
+  "l2_secret_door_128x64",
+  "l3_freedom_2_dolphins_128x64",
+  "l1_akira_128x64",
+  "l3_intruder_alert_128x64",
+  "l1_procrastinating_128x64",
+  "l1_showtime_128x64",
+  "l1_doom_128x64",
+  // Momentum firmware extras
+  "l1_tv_128x47",
+  "l1_3d_printing_128x64",
+  "l1_wardriving_128x64",
+  // Unleashed firmware extras
+  "l3_fireplace_128x64",
+  "l2_flippercity_128x64",
+  "l3_flippermustache_128x64",
+  "l1_happy_holidays_128x64",
+  "l1_sleigh_ride_128x64",
+  "l1_new_year_128x64",
+  "l1_halloween_128x64",
+]);
+
+export function isSystemAnimation(name) {
+  return SYSTEM_ANIMATION_NAMES.has(String(name || "").toLowerCase());
+}
