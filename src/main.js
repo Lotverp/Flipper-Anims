@@ -701,12 +701,13 @@ async function loadCardPreview(anim, gen) {
       complete: uniqueCount <= 1,
     };
 
-    await frameCache.set(key, bundle);
+    frameCache._remember(key, bundle);
     if (gen !== loadGeneration) return;
 
     paintCardFromBundle(anim, bundle);
     updateCardMetaInPlace(anim);
     if (anim.bmIssue) updateInfoBanner();
+    frameCache.set(key, bundle);
 
     if (!bundle.complete) {
       loadCardFullFrames(anim, bundle, gen, 2);
@@ -903,6 +904,7 @@ function renderGrid() {
   updateCounters();
   updateSaveState();
 
+  cardObserver?.disconnect();
   const list = getFilteredAnimations();
   currentVisibleOrder = list.map((a) => a.id);
   cardElements.clear();
@@ -920,6 +922,10 @@ function renderGrid() {
   }
 
   const showRootTag = store.currentRoot === ALL_ROOTS;
+  const activeCountByRoot = new Map();
+  for (const a of store.animations) {
+    if (a.active) activeCountByRoot.set(a.root, (activeCountByRoot.get(a.root) || 0) + 1);
+  }
   const frag = document.createDocumentFragment();
   for (const anim of list) {
     const card = document.createElement("article");
@@ -935,9 +941,7 @@ function renderGrid() {
         ? `${anim.frameRate} FPS · ${anim.frameCount}f`
         : "...";
 
-    const isSoleActive =
-      anim.active &&
-      store.animations.filter((a) => a.root === anim.root && a.active).length === 1;
+    const isSoleActive = anim.active && activeCountByRoot.get(anim.root) === 1;
 
     card.innerHTML = `
       <div class="oled-frame">
@@ -1007,8 +1011,6 @@ function renderGrid() {
     if (cached) {
       const firstIdx = cached.framesOrder[0] ?? 0;
       drawBitmapToCanvas(canvas, cached.bitmaps.get(firstIdx), cached.width, cached.height);
-    } else {
-      drawBitmapToCanvas(canvas, null, 128, 64);
     }
     canvas._animRef = anim;
     cardObserver.observe(canvas);
@@ -1063,9 +1065,15 @@ function renderGrid() {
 
     const weightSlider = card.querySelector(".js-weight");
     const weightVal = card.querySelector(".js-weight-val");
+    let weightTimer = 0;
     weightSlider.addEventListener("input", () => {
       anim.weight = Number(weightSlider.value);
       weightVal.textContent = String(anim.weight);
+      clearTimeout(weightTimer);
+      weightTimer = setTimeout(updateSaveState, 80);
+    });
+    weightSlider.addEventListener("change", () => {
+      clearTimeout(weightTimer);
       updateSaveState();
     });
 
@@ -2056,9 +2064,11 @@ function wireEvents() {
   ui.btnSaveBar.addEventListener("click", saveManifest);
   ui.btnDiscard.addEventListener("click", () => loadAnimations(store.currentRoot));
 
+  let searchTimer = 0;
   ui.searchInput.addEventListener("input", () => {
     store.search = ui.searchInput.value;
-    renderGrid();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderGrid, 100);
   });
 
   document.querySelectorAll(".segmented .seg-btn").forEach((btn) => {

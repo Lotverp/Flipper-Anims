@@ -4,8 +4,9 @@ import { escapeHtml, formatBytes } from "../utils/format.js";
 import { drawBitmapToCanvas } from "./oledCanvas.js";
 
 const STORE_CACHE_PREFIX = "ghstore|";
-const MAX_PREVIEW_CONCURRENCY = 6;
-const MAX_FULL_CONCURRENCY = 3;
+const MAX_PREVIEW_CONCURRENCY = 10;
+const MAX_FULL_CONCURRENCY = 4;
+const RENDER_BATCH_SIZE = 48;
 
 export class AnimationStoreController {
   constructor(deps) {
@@ -21,7 +22,9 @@ export class AnimationStoreController {
     this.loaded = false;
     this.loading = false;
     this.items = [];
+    this.itemsById = new Map();
     this.categories = [];
+    this._categoryCounts = new Map();
     this.activeCategory = "All";
     this.activeGenre = "All";
     this.search = "";
@@ -30,7 +33,12 @@ export class AnimationStoreController {
     this.selectedIds = new Set();
     this.lastSelectedId = null;
     this.visibleOrder = [];
+    this._filteredItems = [];
+    this._renderedCount = 0;
     this.cardEls = new Map();
+    this._visibleIds = new Set();
+    this._renderGen = 0;
+    this._searchTimer = 0;
 
     this.installing = false;
     this.installingIds = new Set();
@@ -44,9 +52,11 @@ export class AnimationStoreController {
     this._inflightFull = new Set();
 
     this._observer = null;
+    this._sentinelObserver = null;
+    this._sentinelEl = null;
     this._previewModalItem = null;
 
-    this._setupObserver();
+    this._setupObservers();
     this._wireEvents();
   }
 
@@ -54,7 +64,11 @@ export class AnimationStoreController {
     return `${STORE_CACHE_PREFIX}${item.id}`;
   }
 
-  _setupObserver() {
+  _isItemActiveOnScreen(item) {
+    return this._visibleIds.has(item.id) || this._previewModalItem?.id === item.id;
+  }
+
+  _setupObservers() {
     this._observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -64,14 +78,28 @@ export class AnimationStoreController {
           const key = this._cacheKey(item);
 
           if (entry.isIntersecting) {
+            this._visibleIds.add(item.id);
             this.animator.register(canvas, () => this.frameCache.getMemory(key));
             this._queuePreview(item);
           } else {
+            this._visibleIds.delete(item.id);
             this.animator.unregister(canvas);
           }
         }
       },
-      { rootMargin: "220px" }
+      { rootMargin: "260px" }
+    );
+
+    this._sentinelObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            this._renderNextBatch();
+            break;
+          }
+        }
+      },
+      { rootMargin: "600px" }
     );
   }
 
@@ -82,13 +110,20 @@ export class AnimationStoreController {
     this.el.storeLoading.hidden = false;
 
     try {
-      const [res] = await Promise.all([
-        fetch("./data/store-catalog.json"),
-        this.frameCache.warmPrefix(STORE_CACHE_PREFIX),
-      ]);
+      const res = await fetch("./data/store-catalog.json");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      this.items = data.items || [];
+      const rawItems = data.items || [];
+
+      this.items = rawItems;
+      this.itemsById.clear();
+      this._categoryCounts.clear();
+      for (const it of rawItems) {
+        it._search = `${it.name} ${it.title} ${it.genre} ${it.category} ${it.author}`.toLowerCase();
+        this.itemsById.set(it.id, it);
+        this._categoryCounts.set(it.category, (this._categoryCounts.get(it.category) || 0) + 1);
+      }
+
       this.categories = data.categories || [];
       this.loaded = true;
 
@@ -111,7 +146,7 @@ export class AnimationStoreController {
     if (!this.loaded) return;
     const installed = this.getInstalledNames();
     for (const [id, card] of this.cardEls.entries()) {
-      const item = this.items.find((x) => x.id === id);
+      const item = this.itemsById.get(id);
       if (!item) continue;
       const isInst = installed.has(item.name);
       const btn = card.querySelector(".js-store-install");
@@ -123,7 +158,7 @@ export class AnimationStoreController {
     }
   }
 
-  // Preview & Full-Frame Streaming from GitHub raw
+  // Preview & Full-Frame Streaming from IndexedDB / GitHub raw
   _queuePreview(item) {
     const key = this._cacheKey(item);
     const cached = this.frameCache.getMemory(key);
@@ -141,12 +176,17 @@ export class AnimationStoreController {
   _pumpPreviewQueue() {
     while (this._previewRunning < MAX_PREVIEW_CONCURRENCY && this._previewQueue.length > 0) {
       const item = this._previewQueue.shift();
+      const key = this._cacheKey(item);
+      if (!this._isItemActiveOnScreen(item)) {
+        this._inflightPreview.delete(key);
+        continue;
+      }
       this._previewRunning++;
       this._fetchPreview(item)
         .catch(() => {})
         .finally(() => {
           this._previewRunning--;
-          this._inflightPreview.delete(this._cacheKey(item));
+          this._inflightPreview.delete(key);
           this._pumpPreviewQueue();
         });
     }
@@ -154,7 +194,18 @@ export class AnimationStoreController {
 
   async _fetchPreview(item) {
     const key = this._cacheKey(item);
-    if (this.frameCache.getMemory(key)) return;
+    let cached = this.frameCache.getMemory(key);
+    if (!cached) {
+      cached = await this.frameCache.get(key);
+    }
+    if (cached) {
+      this._paintCard(item, cached);
+      if (!cached.complete && this._isItemActiveOnScreen(item)) {
+        this._queueFull(item, false);
+      }
+      return;
+    }
+    if (!this._isItemActiveOnScreen(item)) return;
 
     const [metaRes, frameRes] = await Promise.all([
       fetch(`${item.rawBase}/meta.txt`),
@@ -180,9 +231,12 @@ export class AnimationStoreController {
       complete: uniqueCount <= 1,
     };
 
-    await this.frameCache.set(key, bundle);
+    // Paint immediately before IndexedDB write completes
+    this.frameCache._remember(key, bundle);
     this._paintCard(item, bundle);
-    if (!bundle.complete) {
+    this.frameCache.set(key, bundle);
+
+    if (!bundle.complete && this._isItemActiveOnScreen(item)) {
       this._queueFull(item, false);
     }
   }
@@ -201,12 +255,17 @@ export class AnimationStoreController {
   _pumpFullQueue() {
     while (this._fullRunning < MAX_FULL_CONCURRENCY && this._fullQueue.length > 0) {
       const item = this._fullQueue.shift();
+      const key = this._cacheKey(item);
+      if (!this._isItemActiveOnScreen(item)) {
+        this._inflightFull.delete(key);
+        continue;
+      }
       this._fullRunning++;
       this._fetchFull(item)
         .catch(() => {})
         .finally(() => {
           this._fullRunning--;
-          this._inflightFull.delete(this._cacheKey(item));
+          this._inflightFull.delete(key);
           this._pumpFullQueue();
         });
     }
@@ -214,7 +273,7 @@ export class AnimationStoreController {
 
   async _fetchFull(item) {
     const key = this._cacheKey(item);
-    let bundle = this.frameCache.getMemory(key);
+    let bundle = this.frameCache.getMemory(key) || (await this.frameCache.get(key));
     if (!bundle) {
       await this._fetchPreview(item);
       bundle = this.frameCache.getMemory(key);
@@ -223,9 +282,9 @@ export class AnimationStoreController {
     if (bundle.complete) return;
 
     const missing = [...new Set(bundle.framesOrder)].filter((idx) => !bundle.bitmaps.has(idx));
-    // Fetch remaining frames in small parallel batches of 6
-    for (let i = 0; i < missing.length; i += 6) {
-      const batch = missing.slice(i, i + 6);
+    for (let i = 0; i < missing.length; i += 8) {
+      if (!this._isItemActiveOnScreen(item)) return;
+      const batch = missing.slice(i, i + 8);
       await Promise.all(
         batch.map(async (idx) => {
           try {
@@ -259,28 +318,19 @@ export class AnimationStoreController {
   _renderCategoryTabs() {
     const wrap = this.el.storeCategories;
     wrap.innerHTML = "";
-
-    const counts = new Map();
-    for (const it of this.items) {
-      counts.set(it.category, (counts.get(it.category) || 0) + 1);
-    }
+    const frag = document.createDocumentFragment();
 
     const allCats = ["All", ...this.categories];
     for (const cat of allCats) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `cat-tab ${this.activeCategory === cat ? "active" : ""}`;
-      const cnt = cat === "All" ? this.items.length : (counts.get(cat) || 0);
+      const cnt = cat === "All" ? this.items.length : (this._categoryCounts.get(cat) || 0);
       btn.innerHTML = `${escapeHtml(cat)} <span class="seg-count">${cnt}</span>`;
-      btn.addEventListener("click", () => {
-        this.activeCategory = cat;
-        this.activeGenre = "All";
-        this._renderCategoryTabs();
-        this._renderGenrePills();
-        this.renderGrid();
-      });
-      wrap.appendChild(btn);
+      btn.dataset.cat = cat;
+      frag.appendChild(btn);
     }
+    wrap.appendChild(frag);
   }
 
   _renderGenrePills() {
@@ -303,19 +353,17 @@ export class AnimationStoreController {
 
     wrap.hidden = false;
     wrap.innerHTML = "";
+    const frag = document.createDocumentFragment();
     for (const g of ["All", ...genres]) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `genre-pill ${this.activeGenre === g ? "active" : ""}`;
       const cnt = g === "All" ? pool.length : genreCounts.get(g);
       btn.innerHTML = `${escapeHtml(g)} <span>${cnt}</span>`;
-      btn.addEventListener("click", () => {
-        this.activeGenre = g;
-        this._renderGenrePills();
-        this.renderGrid();
-      });
-      wrap.appendChild(btn);
+      btn.dataset.genre = g;
+      frag.appendChild(btn);
     }
+    wrap.appendChild(frag);
   }
 
   _getFiltered() {
@@ -323,16 +371,7 @@ export class AnimationStoreController {
     const list = this.items.filter((it) => {
       if (this.activeCategory !== "All" && it.category !== this.activeCategory) return false;
       if (this.activeGenre !== "All" && it.genre !== this.activeGenre) return false;
-      if (
-        q &&
-        !it.name.toLowerCase().includes(q) &&
-        !it.title.toLowerCase().includes(q) &&
-        !it.genre.toLowerCase().includes(q) &&
-        !it.category.toLowerCase().includes(q) &&
-        !it.author.toLowerCase().includes(q)
-      ) {
-        return false;
-      }
+      if (q && !it._search.includes(q)) return false;
       return true;
     });
 
@@ -342,9 +381,8 @@ export class AnimationStoreController {
       list.sort((a, b) => a.sizeBytes - b.sizeBytes);
     } else if (this.sort === "frames_desc") {
       list.sort((a, b) => b.frameCount - a.frameCount);
-    } else {
-      list.sort((a, b) => a.category.localeCompare(b.category) || a.genre.localeCompare(b.genre) || a.title.localeCompare(b.title));
     }
+    // Note: default "category" sort is already pre-sorted in store-catalog.json
     return list;
   }
 
@@ -383,8 +421,106 @@ export class AnimationStoreController {
     this._updateStoreSelectionUI();
   }
 
+  _createCard(item, installed) {
+    const card = document.createElement("article");
+    const isSel = this.selectedIds.has(item.id);
+    const isInst = installed.has(item.name);
+    const key = this._cacheKey(item);
+    const cached = this.frameCache.getMemory(key);
+
+    card.className = `anim-card store-card${isSel ? " is-selected" : ""}`;
+    card.dataset.id = item.id;
+    card.innerHTML = `
+      <div class="oled-frame">
+        <label class="card-select-wrap" title="Select (Shift+Click for range)">
+          <input type="checkbox" class="js-store-select" ${isSel ? "checked" : ""} />
+        </label>
+        <div class="oled-bezel">
+          <canvas width="128" height="64"></canvas>
+          ${!cached ? '<div class="oled-loading">Loading</div>' : ""}
+        </div>
+        <span class="oled-badge">${cached ? `${cached.frameRate} FPS · ${item.frameCount}f` : `${item.frameCount}f`}</span>
+      </div>
+      <div class="card-body">
+        <div class="card-head">
+          <h3 class="card-title" title="${escapeHtml(item.name)}">${escapeHtml(item.title)}</h3>
+          <span class="tag">${formatBytes(item.sizeBytes)}</span>
+        </div>
+        <div class="card-meta-row">
+          <div class="card-tags">
+            <span class="tag tag-root">${escapeHtml(item.genre)}</span>
+            <a class="tag tag-link" href="https://github.com/${escapeHtml(item.repo)}" target="_blank" rel="noopener noreferrer" title="Source: ${escapeHtml(item.repo)}">@${escapeHtml(item.author)}</a>
+          </div>
+          <button type="button" class="btn btn-sm js-store-install ${isInst ? "btn-installed" : "btn-primary"}">${isInst ? "Installed" : "Install"}</button>
+        </div>
+      </div>
+    `;
+
+    this.cardEls.set(item.id, card);
+    const canvas = card.querySelector("canvas");
+    if (cached) {
+      const firstIdx = cached.framesOrder[0] ?? 0;
+      drawBitmapToCanvas(canvas, cached.bitmaps.get(firstIdx) || cached.bitmaps.get(0), cached.width, cached.height);
+    }
+    canvas._storeItem = item;
+    this._observer.observe(canvas);
+    return card;
+  }
+
+  _renderNextBatch() {
+    if (this._renderedCount >= this._filteredItems.length) {
+      if (this._sentinelEl) {
+        this._sentinelObserver.unobserve(this._sentinelEl);
+        this._sentinelEl.remove();
+        this._sentinelEl = null;
+      }
+      return;
+    }
+
+    const installed = this.getInstalledNames();
+    const end = Math.min(this._renderedCount + RENDER_BATCH_SIZE, this._filteredItems.length);
+    const frag = document.createDocumentFragment();
+
+    for (let i = this._renderedCount; i < end; i++) {
+      frag.appendChild(this._createCard(this._filteredItems[i], installed));
+    }
+
+    this._renderedCount = end;
+
+    if (this._sentinelEl && this._sentinelEl.parentNode === this.el.storeGrid) {
+      this.el.storeGrid.insertBefore(frag, this._sentinelEl);
+    } else {
+      this.el.storeGrid.appendChild(frag);
+    }
+
+    if (this._renderedCount >= this._filteredItems.length) {
+      if (this._sentinelEl) {
+        this._sentinelObserver.unobserve(this._sentinelEl);
+        this._sentinelEl.remove();
+        this._sentinelEl = null;
+      }
+    } else if (!this._sentinelEl) {
+      const sentinel = document.createElement("div");
+      sentinel.className = "store-sentinel";
+      sentinel.style.cssText = "grid-column:1/-1;height:1px;";
+      this._sentinelEl = sentinel;
+      this.el.storeGrid.appendChild(sentinel);
+      this._sentinelObserver.observe(sentinel);
+    }
+  }
+
   renderGrid() {
+    this._renderGen++;
+    this._observer.disconnect();
+    this._sentinelObserver.disconnect();
+    this._sentinelEl = null;
+    this._visibleIds.clear();
+    this._previewQueue.length = 0;
+    this._fullQueue.length = 0;
+
     const list = this._getFiltered();
+    this._filteredItems = list;
+    this._renderedCount = 0;
     this.visibleOrder = list.map((x) => x.id);
     this.cardEls.clear();
     this.el.storeGrid.innerHTML = "";
@@ -399,91 +535,7 @@ export class AnimationStoreController {
       return;
     }
 
-    const installed = this.getInstalledNames();
-    const frag = document.createDocumentFragment();
-
-    for (const item of list) {
-      const card = document.createElement("article");
-      const isSel = this.selectedIds.has(item.id);
-      const isInst = installed.has(item.name);
-      const key = this._cacheKey(item);
-      const cached = this.frameCache.getMemory(key);
-
-      card.className = `anim-card store-card${isSel ? " is-selected" : ""}`;
-      card.innerHTML = `
-        <div class="oled-frame">
-          <label class="card-select-wrap" title="Select (Shift+Click for range)">
-            <input type="checkbox" class="js-store-select" ${isSel ? "checked" : ""} />
-          </label>
-          <div class="oled-bezel">
-            <canvas width="128" height="64"></canvas>
-            ${!cached ? '<div class="oled-loading">Loading</div>' : ""}
-          </div>
-          <span class="oled-badge">${cached ? `${cached.frameRate} FPS · ${item.frameCount}f` : `${item.frameCount}f`}</span>
-        </div>
-        <div class="card-body">
-          <div class="card-head">
-            <h3 class="card-title" title="${escapeHtml(item.name)}">${escapeHtml(item.title)}</h3>
-            <span class="tag">${formatBytes(item.sizeBytes)}</span>
-          </div>
-          <div class="card-meta-row">
-            <div class="card-tags">
-              <span class="tag tag-root">${escapeHtml(item.genre)}</span>
-              <a class="tag tag-link" href="https://github.com/${escapeHtml(item.repo)}" target="_blank" rel="noopener noreferrer" title="Source: ${escapeHtml(item.repo)}">@${escapeHtml(item.author)}</a>
-            </div>
-            <button type="button" class="btn btn-sm js-store-install ${isInst ? "btn-installed" : "btn-primary"}">${isInst ? "Installed" : "Install"}</button>
-          </div>
-        </div>
-      `;
-
-      this.cardEls.set(item.id, card);
-      const canvas = card.querySelector("canvas");
-      if (cached) {
-        const firstIdx = cached.framesOrder[0] ?? 0;
-        drawBitmapToCanvas(canvas, cached.bitmaps.get(firstIdx) || cached.bitmaps.get(0), cached.width, cached.height);
-      } else {
-        drawBitmapToCanvas(canvas, null, 128, 64);
-      }
-      canvas._storeItem = item;
-      this._observer.observe(canvas);
-
-      // Prioritize full animation playback on hover
-      card.addEventListener("mouseenter", () => this._queueFull(item, true));
-
-      const selWrap = card.querySelector(".card-select-wrap");
-      const selCb = card.querySelector(".js-store-select");
-      selWrap.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (e.target !== selCb) {
-          e.preventDefault();
-          this._handleSelect(item.id, e.shiftKey);
-        }
-      });
-      selCb.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this._handleSelect(item.id, e.shiftKey);
-      });
-
-      card.querySelector(".oled-frame").addEventListener("click", (e) => {
-        if (e.target.closest(".card-select-wrap")) return;
-        if (e.shiftKey || e.ctrlKey || e.metaKey) {
-          e.preventDefault();
-          this._handleSelect(item.id, e.shiftKey);
-          return;
-        }
-        this._openPreviewModal(item);
-      });
-
-      const installBtn = card.querySelector(".js-store-install");
-      installBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this._installItems([item], installBtn);
-      });
-
-      frag.appendChild(card);
-    }
-
-    this.el.storeGrid.appendChild(frag);
+    this._renderNextBatch();
     this._updateStoreSelectionUI();
   }
 
@@ -571,9 +623,76 @@ export class AnimationStoreController {
   }
 
   _wireEvents() {
+    // Delegated category & genre tabs
+    this.el.storeCategories.addEventListener("click", (e) => {
+      const btn = e.target.closest(".cat-tab");
+      if (!btn || !btn.dataset.cat) return;
+      this.activeCategory = btn.dataset.cat;
+      this.activeGenre = "All";
+      this._renderCategoryTabs();
+      this._renderGenrePills();
+      this.renderGrid();
+    });
+
+    this.el.storeGenres.addEventListener("click", (e) => {
+      const btn = e.target.closest(".genre-pill");
+      if (!btn || !btn.dataset.genre) return;
+      this.activeGenre = btn.dataset.genre;
+      this._renderGenrePills();
+      this.renderGrid();
+    });
+
+    // Delegated store grid interactions (zero per-card listeners)
+    this.el.storeGrid.addEventListener("click", (e) => {
+      const card = e.target.closest(".store-card");
+      if (!card) return;
+      const item = this.itemsById.get(card.dataset.id);
+      if (!item) return;
+
+      const installBtn = e.target.closest(".js-store-install");
+      if (installBtn) {
+        e.stopPropagation();
+        this._installItems([item], installBtn);
+        return;
+      }
+
+      const selCb = e.target.closest(".js-store-select");
+      if (selCb) {
+        e.stopPropagation();
+        this._handleSelect(item.id, e.shiftKey);
+        return;
+      }
+
+      const selWrap = e.target.closest(".card-select-wrap");
+      if (selWrap) {
+        e.stopPropagation();
+        e.preventDefault();
+        this._handleSelect(item.id, e.shiftKey);
+        return;
+      }
+
+      if (e.target.closest(".oled-frame")) {
+        if (e.shiftKey || e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          this._handleSelect(item.id, e.shiftKey);
+          return;
+        }
+        this._openPreviewModal(item);
+      }
+    });
+
+    this.el.storeGrid.addEventListener("mouseover", (e) => {
+      const card = e.target.closest(".store-card");
+      if (!card) return;
+      const item = this.itemsById.get(card.dataset.id);
+      if (item) this._queueFull(item, true);
+    });
+
+    // Debounced search input
     this.el.storeSearch.addEventListener("input", () => {
       this.search = this.el.storeSearch.value;
-      this.renderGrid();
+      clearTimeout(this._searchTimer);
+      this._searchTimer = setTimeout(() => this.renderGrid(), 110);
     });
 
     this.el.storeSort.addEventListener("change", () => {

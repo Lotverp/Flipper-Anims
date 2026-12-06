@@ -43,6 +43,16 @@ export class FrameCache {
     };
   }
 
+  _remember(key, bundle) {
+    if (this._memory.has(key)) {
+      this._memory.delete(key);
+    } else if (this._memory.size >= 260) {
+      const oldest = this._memory.keys().next().value;
+      if (oldest !== undefined) this._memory.delete(oldest);
+    }
+    this._memory.set(key, bundle);
+  }
+
   async warmPrefix(prefix) {
     const db = await this._dbPromise;
     if (!db) return;
@@ -50,12 +60,15 @@ export class FrameCache {
     return new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_NAME, "readonly");
-        const req = tx.objectStore(STORE_NAME).getAll();
+        const range = typeof IDBKeyRange !== "undefined"
+          ? IDBKeyRange.bound(prefix, `${prefix}\uffff`)
+          : undefined;
+        const req = tx.objectStore(STORE_NAME).getAll(range, 200);
         req.onsuccess = () => {
           for (const rec of req.result || []) {
             if (typeof rec.key === "string" && rec.key.startsWith(prefix)) {
               if (!this._memory.has(rec.key)) {
-                this._memory.set(rec.key, this._hydrate(rec));
+                this._remember(rec.key, this._hydrate(rec));
               }
             }
           }
@@ -89,7 +102,7 @@ export class FrameCache {
             return;
           }
           const hydrated = this._hydrate(req.result);
-          this._memory.set(key, hydrated);
+          this._remember(key, hydrated);
           resolve(hydrated);
         };
         req.onerror = () => resolve(null);
@@ -100,7 +113,7 @@ export class FrameCache {
   }
 
   async set(key, bundle) {
-    this._memory.set(key, bundle);
+    this._remember(key, bundle);
     const db = await this._dbPromise;
     if (!db) return;
 

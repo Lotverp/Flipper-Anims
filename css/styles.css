@@ -741,7 +741,13 @@ code {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  contain: layout style;
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: 264px 235px;
+}
+
+.store-card {
+  contain-intrinsic-size: 264px 210px;
 }
 
 .anim-card:hover {
@@ -792,6 +798,7 @@ code {
   height: auto;
   aspect-ratio: 2 / 1;
   display: block;
+  background: var(--oled-bg);
   image-rendering: pixelated;
 }
 
