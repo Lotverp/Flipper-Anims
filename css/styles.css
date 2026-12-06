@@ -539,6 +539,17 @@ code {
   color: var(--text-muted);
 }
 
+.alert-danger {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .toolbar {
   display: flex;
   align-items: center;
@@ -881,6 +892,44 @@ code {
 .tag-active {
   color: #86efac;
   border-color: rgba(34, 197, 94, 0.35);
+}
+
+.tag-danger {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.45);
+  font-weight: 600;
+}
+
+.tag-warn {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.anim-card.has-crash-risk {
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
+.btn-repair {
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-repair:hover {
+  background: rgba(239, 68, 68, 0.28);
+  color: #fff;
+}
+
+.btn-repair:disabled {
+  opacity: 0.5;
+  cursor: wait;
 }
 
 .tag-root {

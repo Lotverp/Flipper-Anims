@@ -1,3 +1,5 @@
+export const FLIPPER_ICON_DECOMPRESSOR_LIMIT = 1028; // 128*64/8 + 4 (canvas_i.h + compress.c)
+
 export function heatshrinkDecode(data, windowSz2 = 8, lookaheadSz2 = 4, maxOut = 4096) {
   const winSize = 1 << windowSz2;
   const winMask = winSize - 1;
@@ -50,6 +52,143 @@ export function heatshrinkDecode(data, windowSz2 = 8, lookaheadSz2 = 4, maxOut =
   return out.subarray(0, outLen);
 }
 
+export function heatshrinkEncode(input, windowSz2 = 8, lookaheadSz2 = 4) {
+  const winSize = 1 << windowSz2;
+  const maxMatch = 1 << lookaheadSz2;
+  const out = [];
+  let curByte = 0;
+  let bitsUsed = 0;
+
+  function pushBits(val, count) {
+    for (let i = count - 1; i >= 0; i--) {
+      curByte = (curByte << 1) | ((val >> i) & 1);
+      bitsUsed++;
+      if (bitsUsed === 8) {
+        out.push(curByte);
+        curByte = 0;
+        bitsUsed = 0;
+      }
+    }
+  }
+
+  const len = input.length;
+  let pos = 0;
+  while (pos < len) {
+    let bestDist = 0;
+    let bestLen = 1;
+    const maxDist = Math.min(pos, winSize);
+    const limit = Math.min(maxMatch, len - pos);
+
+    if (limit >= 2) {
+      for (let dist = 1; dist <= maxDist; dist++) {
+        if (input[pos - dist] !== input[pos]) continue;
+        let mLen = 1;
+        while (mLen < limit && input[pos - dist + mLen] === input[pos + mLen]) {
+          mLen++;
+        }
+        if (mLen > bestLen) {
+          bestLen = mLen;
+          bestDist = dist;
+          if (bestLen === limit) break;
+        }
+      }
+    }
+
+    if (bestLen >= 2) {
+      pushBits(0, 1);
+      pushBits(bestDist - 1, windowSz2);
+      pushBits(bestLen - 1, lookaheadSz2);
+      pos += bestLen;
+    } else {
+      pushBits(1, 1);
+      pushBits(input[pos], 8);
+      pos++;
+    }
+  }
+
+  if (bitsUsed > 0) {
+    out.push(curByte << (8 - bitsUsed));
+  }
+  return new Uint8Array(out);
+}
+
+export function encodeBm(bitmapBytes) {
+  const compressed = heatshrinkEncode(bitmapBytes, 8, 4);
+  if (4 + compressed.length < 1 + bitmapBytes.length) {
+    const out = new Uint8Array(4 + compressed.length);
+    out[0] = 0x01;
+    out[1] = 0x00;
+    out[2] = compressed.length & 0xff;
+    out[3] = (compressed.length >> 8) & 0xff;
+    out.set(compressed, 4);
+    return out;
+  }
+  const raw = new Uint8Array(1 + bitmapBytes.length);
+  raw[0] = 0x00;
+  raw.set(bitmapBytes, 1);
+  return raw;
+}
+
+export function inspectBm(bmBytes, width = 128, height = 64) {
+  const expected = Math.ceil(width / 8) * height;
+  if (!bmBytes || bmBytes.length === 0) {
+    return { ok: false, severity: "crash", reason: "empty", decodedLength: 0, expected, bitmap: new Uint8Array(0) };
+  }
+
+  const flag = bmBytes[0];
+  if (flag === 0x00) {
+    const bitmap = bmBytes.subarray(1);
+    const decodedLength = bitmap.length;
+    if (decodedLength !== expected) {
+      return {
+        ok: false,
+        severity: decodedLength > FLIPPER_ICON_DECOMPRESSOR_LIMIT ? "crash" : "warn",
+        reason: "size_mismatch",
+        decodedLength,
+        expected,
+        bitmap,
+      };
+    }
+    return { ok: true, severity: null, reason: null, decodedLength, expected, bitmap };
+  }
+
+  if (flag === 0x01) {
+    if (bmBytes.length < 4) {
+      return { ok: false, severity: "crash", reason: "truncated_header", decodedLength: 0, expected, bitmap: new Uint8Array(0) };
+    }
+    const reserved = bmBytes[1];
+    const compLen = bmBytes[2] | (bmBytes[3] << 8);
+    const payloadEnd = compLen > 0 ? Math.min(bmBytes.length, 4 + compLen) : bmBytes.length;
+    const bitmap = heatshrinkDecode(bmBytes.subarray(4, payloadEnd), 8, 4, 2048);
+    const decodedLength = bitmap.length;
+
+    if (decodedLength > FLIPPER_ICON_DECOMPRESSOR_LIMIT) {
+      return { ok: false, severity: "crash", reason: "buffer_overflow", decodedLength, expected, bitmap };
+    }
+    if (reserved !== 0 || compLen === 0 || bmBytes.length !== 4 + compLen) {
+      return { ok: false, severity: "crash", reason: "header_mismatch", decodedLength, expected, bitmap };
+    }
+    if (decodedLength !== expected) {
+      return { ok: false, severity: "warn", reason: "size_mismatch", decodedLength, expected, bitmap };
+    }
+    return { ok: true, severity: null, reason: null, decodedLength, expected, bitmap };
+  }
+
+  return { ok: false, severity: "crash", reason: "invalid_header", decodedLength: 0, expected, bitmap: new Uint8Array(0) };
+}
+
+export function sanitizeBmForFlipper(bmBytes, width = 128, height = 64) {
+  const info = inspectBm(bmBytes, width, height);
+  if (info.ok) {
+    return { bytes: bmBytes, repaired: false, info };
+  }
+  const fixed = new Uint8Array(info.expected);
+  if (info.bitmap.length > 0) {
+    fixed.set(info.bitmap.subarray(0, Math.min(info.bitmap.length, info.expected)), 0);
+  }
+  return { bytes: encodeBm(fixed), repaired: true, info };
+}
+
 export function decodeBm(bmBytes, width = 128, height = 64) {
   if (!bmBytes || bmBytes.length === 0) return new Uint8Array(0);
   const expected = Math.ceil(width / 8) * height;
@@ -60,9 +199,11 @@ export function decodeBm(bmBytes, width = 128, height = 64) {
   }
   if (flag === 0x01) {
     if (bmBytes.length < 4) return new Uint8Array(0);
-    const uncompLen = bmBytes[2] | (bmBytes[3] << 8);
-    const targetLen = uncompLen > 0 ? Math.max(expected, uncompLen) : expected;
-    return heatshrinkDecode(bmBytes.subarray(4), 8, 4, targetLen);
+    const compLen = bmBytes[2] | (bmBytes[3] << 8);
+    const payload = compLen > 0
+      ? bmBytes.subarray(4, Math.min(bmBytes.length, 4 + compLen))
+      : bmBytes.subarray(4);
+    return heatshrinkDecode(payload, 8, 4, expected);
   }
   return new Uint8Array(0);
 }
@@ -89,8 +230,7 @@ export async function imageBlobToBm(blob, maxWidth = 128, maxHeight = 64) {
 
     const rgba = ctx.getImageData(0, 0, width, height).data;
     const stride = Math.ceil(width / 8);
-    const bm = new Uint8Array(1 + stride * height);
-    bm[0] = 0x00; // uncompressed Flipper .bm header
+    const bitmap = new Uint8Array(stride * height);
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
@@ -98,11 +238,11 @@ export async function imageBlobToBm(blob, maxWidth = 128, maxHeight = 64) {
         const alpha = rgba[p + 3];
         const luma = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
         if (alpha > 128 && luma < 128) {
-          bm[1 + y * stride + (x >> 3)] |= 1 << (x & 7);
+          bitmap[y * stride + (x >> 3)] |= 1 << (x & 7);
         }
       }
     }
-    return { bm, width, height };
+    return { bm: encodeBm(bitmap), width, height };
   } finally {
     URL.revokeObjectURL(url);
   }

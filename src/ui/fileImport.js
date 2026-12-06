@@ -1,4 +1,4 @@
-import { decodeBm, imageBlobToBm } from "../codec/bmCodec.js";
+import { decodeBm, imageBlobToBm, sanitizeBmForFlipper } from "../codec/bmCodec.js";
 import { parseMetaTxt } from "../codec/manifest.js";
 
 export async function scanDirectoryHandle(rootHandle) {
@@ -158,15 +158,22 @@ export async function decodeLocalPackagePreview(pkg) {
 
 export async function preparePackageForFlipper(pkg) {
   const out = [];
+  let repairedCount = 0;
   const sorted = [...pkg.rawFiles].sort((a, b) => a.filename.localeCompare(b.filename));
   for (const { filename, file } of sorted) {
-    if (filename === "meta.txt" || filename.endsWith(".bm")) {
+    if (filename === "meta.txt") {
       const bytes = new Uint8Array(await file.arrayBuffer());
+      out.push({ filename, bytes });
+    } else if (filename.endsWith(".bm")) {
+      const raw = new Uint8Array(await file.arrayBuffer());
+      const { bytes, repaired } = sanitizeBmForFlipper(raw, pkg.meta.width, pkg.meta.height);
+      if (repaired) repairedCount++;
       out.push({ filename, bytes });
     } else if (filename.endsWith(".png")) {
       const { bm } = await imageBlobToBm(file, pkg.meta.width, pkg.meta.height);
       out.push({ filename: filename.replace(/\.png$/i, ".bm"), bytes: bm });
     }
   }
+  out.repairedCount = repairedCount;
   return out;
 }

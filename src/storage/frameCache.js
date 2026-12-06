@@ -1,4 +1,4 @@
-const DB_NAME = "flipper_animation_studio_v2";
+const DB_NAME = "flipper_animation_studio_v3";
 const STORE_NAME = "frames";
 const DB_VERSION = 1;
 
@@ -34,6 +34,8 @@ export class FrameCache {
       height: rec.height,
       frameRate: rec.frameRate,
       framesOrder: rec.framesOrder,
+      duration: rec.duration,
+      bmIssue: rec.bmIssue || null,
       complete: Boolean(rec.complete),
       bitmaps: new Map(
         Object.entries(rec.framesObj || {}).map(([k, v]) => [Number(k), v])
@@ -116,6 +118,8 @@ export class FrameCache {
           height: bundle.height,
           frameRate: bundle.frameRate,
           framesOrder: bundle.framesOrder,
+          duration: bundle.duration,
+          bmIssue: bundle.bmIssue || null,
           complete: Boolean(bundle.complete),
           framesObj,
           updatedAt: Date.now(),

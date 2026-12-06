@@ -1,4 +1,4 @@
-import { decodeBm } from "./codec/bmCodec.js";
+import { decodeBm, inspectBm, sanitizeBmForFlipper } from "./codec/bmCodec.js";
 import { buildManifestTxt, parseManifestTxt, parseMetaTxt, updateMetaDuration } from "./codec/manifest.js";
 import { bytesToString, stringToBytes } from "./protocol/protobuf.js";
 import { FlipperRpcClient, isWebSerialSupported } from "./protocol/flipperRpc.js";
@@ -216,6 +216,53 @@ function updateSaveState() {
   ui.btnSaveLabel.textContent = dirty ? `Save (${activeCount})` : "Save manifest";
   ui.unsavedBarText.textContent = `Unsaved changes • ${activeCount} active animations in manifest.txt`;
   updateRebootState();
+}
+
+function mergeBmIssue(prev, info) {
+  if (!info || info.ok) return prev || null;
+  if (prev?.severity === "crash" && info.severity !== "crash") return prev;
+  return {
+    severity: info.severity,
+    reason: info.reason,
+    decodedLength: info.decodedLength,
+    expected: info.expected,
+  };
+}
+
+function updateInfoBanner() {
+  const broken = store.animations.filter((a) => a.bmIssue);
+  if (broken.length > 0) {
+    const crashCount = broken.filter((a) => a.bmIssue.severity === "crash").length;
+    const names = broken.slice(0, 3).map((a) => `<code>${escapeHtml(a.name)}</code>`).join(", ");
+    const extra = broken.length > 3 ? ` +${broken.length - 3} more` : "";
+    ui.infoBanner.hidden = false;
+    ui.infoBanner.className = crashCount > 0 ? "alert alert-danger" : "alert alert-warn";
+    ui.infoBanner.innerHTML = `
+      <span>
+        ${crashCount > 0
+          ? `<strong>Crash risk detected:</strong> ${names}${extra} contain(s) oversized/corrupt <code>.bm</code> frames (&gt;1028 B) that cause <code>furi_check failed</code> on Flipper Zero.`
+          : `<strong>Frame size mismatch:</strong> ${names}${extra} contain(s) <code>.bm</code> frames that do not match <code>meta.txt</code> dimensions.`}
+      </span>
+      <button type="button" class="btn btn-sm ${crashCount > 0 ? "btn-danger" : "btn-ghost"} js-repair-all">
+        Repair ${broken.length === 1 ? broken[0].name : `all (${broken.length})`}
+      </button>
+    `;
+    const btn = ui.infoBanner.querySelector(".js-repair-all");
+    btn?.addEventListener("click", () => repairAllBrokenAnimations(btn));
+    return;
+  }
+
+  ui.infoBanner.className = "alert alert-info";
+  const isUnleashed = store.device.firmwareFork.toLowerCase().includes("unleashed");
+  if (store.currentRoot === ALL_ROOTS) {
+    ui.infoBanner.hidden = false;
+    ui.infoBanner.innerHTML = `Showing all <strong>${store.animations.length} animations</strong> across ${store.roots.length} folders. New uploads go to <code>/ext/dolphin</code>.`;
+  } else if (isUnleashed && store.currentRoot !== "/ext/dolphin") {
+    ui.infoBanner.hidden = false;
+    ui.infoBanner.innerHTML = `Browsing <code>${escapeHtml(store.currentRoot)}</code>. Note: Unleashed firmware loads desktop animations from <code>/ext/dolphin</code>.`;
+  } else {
+    ui.infoBanner.hidden = true;
+  }
 }
 
 function updateCounters() {
@@ -493,6 +540,7 @@ async function loadAnimations(root) {
           framesOrder: cached?.framesOrder ?? [0],
           frameCount: cached ? new Set(cached.framesOrder).size : 0,
           duration: cached?.duration ?? 3600,
+          bmIssue: cached?.bmIssue || null,
           hasMeta: true,
           metaLoaded: Boolean(cached),
         });
@@ -503,17 +551,7 @@ async function loadAnimations(root) {
     store.savedSnapshot = snapshotAnimations(store.animations);
     store.savedRootSnapshots = captureRootSnapshots(store.animations);
 
-    const isUnleashed = store.device.firmwareFork.toLowerCase().includes("unleashed");
-    if (root === ALL_ROOTS) {
-      ui.infoBanner.hidden = false;
-      ui.infoBanner.innerHTML = `Showing all <strong>${allAnimations.length} animations</strong> across ${targetRoots.length} folders. New uploads go to <code>/ext/dolphin</code>.`;
-    } else if (isUnleashed && root !== "/ext/dolphin") {
-      ui.infoBanner.hidden = false;
-      ui.infoBanner.innerHTML = `Browsing <code>${escapeHtml(root)}</code>. Note: Unleashed firmware loads desktop animations from <code>/ext/dolphin</code>.`;
-    } else {
-      ui.infoBanner.hidden = true;
-    }
-
+    updateInfoBanner();
     renderGrid();
     animationStore.refreshInstalledBadges();
   } catch (err) {
@@ -571,6 +609,8 @@ async function loadCardPreview(anim, gen) {
     if (gen !== loadGeneration) return;
 
     const bitmaps = new Map();
+    const bmInfo = inspectBm(bmBytes, anim.width, anim.height);
+    anim.bmIssue = mergeBmIssue(anim.bmIssue, bmInfo);
     bitmaps.set(firstIdx, decodeBm(bmBytes, anim.width, anim.height));
 
     const uniqueCount = new Set(anim.framesOrder).size;
@@ -579,6 +619,8 @@ async function loadCardPreview(anim, gen) {
       height: anim.height,
       frameRate: anim.frameRate,
       framesOrder: anim.framesOrder,
+      duration: anim.duration,
+      bmIssue: anim.bmIssue,
       bitmaps,
       complete: uniqueCount <= 1,
     };
@@ -588,6 +630,7 @@ async function loadCardPreview(anim, gen) {
 
     paintCardFromBundle(anim, bundle);
     updateCardMetaInPlace(anim);
+    if (anim.bmIssue) updateInfoBanner();
 
     if (!bundle.complete) {
       loadCardFullFrames(anim, bundle, gen, 2);
@@ -630,6 +673,14 @@ async function loadCardFullFrames(anim, existingBundle, gen, priority = 2) {
           priority,
           timeoutMs: 10000,
         });
+        const bmInfo = inspectBm(bmBytes, anim.width, anim.height);
+        const nextIssue = mergeBmIssue(anim.bmIssue, bmInfo);
+        if (nextIssue !== anim.bmIssue) {
+          anim.bmIssue = nextIssue;
+          current.bmIssue = nextIssue;
+          updateCardMetaInPlace(anim);
+          updateInfoBanner();
+        }
         current.bitmaps.set(idx, decodeBm(bmBytes, anim.width, anim.height));
       } catch {
         // Missing optional frame
@@ -672,6 +723,34 @@ function updateCardMetaInPlace(anim) {
     if (badge) badge.textContent = `${anim.frameRate} FPS · ${anim.frameCount}f`;
     if (sizeTag) sizeTag.textContent = `${anim.width}×${anim.height}`;
     if (toggle) toggle.disabled = false;
+  }
+
+  card.classList.toggle("has-crash-risk", anim.bmIssue?.severity === "crash");
+  const tagsWrap = card.querySelector(".card-tags");
+  if (tagsWrap) {
+    tagsWrap.querySelector(".js-health-tag")?.remove();
+    tagsWrap.querySelector(".js-repair")?.remove();
+    if (anim.bmIssue) {
+      const isCrash = anim.bmIssue.severity === "crash";
+      const tag = document.createElement("span");
+      tag.className = `tag js-health-tag ${isCrash ? "tag-danger" : "tag-warn"}`;
+      tag.title = isCrash
+        ? `Decoded frame is ${anim.bmIssue.decodedLength}B (>1028B limit) — causes furi_check failed crash on Flipper`
+        : `Decoded frame is ${anim.bmIssue.decodedLength}B (expected ${anim.bmIssue.expected}B)`;
+      tag.textContent = isCrash ? "Crash risk" : "Size fix";
+      tagsWrap.appendChild(tag);
+
+      const repairBtn = document.createElement("button");
+      repairBtn.type = "button";
+      repairBtn.className = "btn-repair js-repair";
+      repairBtn.textContent = "Repair";
+      repairBtn.title = "Re-encode .bm frames to exact Flipper dimensions";
+      repairBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        repairAnimation(anim, repairBtn);
+      });
+      tagsWrap.appendChild(repairBtn);
+    }
   }
 }
 
@@ -768,7 +847,8 @@ function renderGrid() {
   for (const anim of list) {
     const card = document.createElement("article");
     const isSel = store.selectedIds.has(anim.id);
-    card.className = `anim-card ${anim.active ? "is-active" : "is-inactive"}${isSel ? " is-selected" : ""}`;
+    const isCrashRisk = anim.bmIssue?.severity === "crash";
+    card.className = `anim-card ${anim.active ? "is-active" : "is-inactive"}${isSel ? " is-selected" : ""}${isCrashRisk ? " has-crash-risk" : ""}`;
 
     const key = cacheKey(anim.root, anim.name);
     const cached = frameCache.getMemory(key);
@@ -905,6 +985,10 @@ function renderGrid() {
       updateSaveState();
     });
 
+    if (anim.bmIssue) {
+      updateCardMetaInPlace(anim);
+    }
+
     frag.appendChild(card);
   }
 
@@ -912,13 +996,108 @@ function renderGrid() {
   updateSelectionUI();
 }
 
-// Save, Bulk Delete & Reboot
+// .bm Health Repair & Save, Bulk Delete & Reboot
+async function repairAnimation(anim, triggerBtn = null) {
+  if (!rpc.isConnected || !anim) return 0;
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = "Repairing...";
+  }
+  try {
+    const dir = `${anim.root}/${anim.name}`;
+    const metaBytes = await rpc.readFile(`${dir}/meta.txt`, { priority: 0, timeoutMs: 8000 });
+    const meta = parseMetaTxt(bytesToString(metaBytes));
+    const entries = await rpc.listDir(dir);
+    const bmNames = entries
+      .filter((e) => e.type === "FILE" && /^frame_\d+\.bm$/i.test(e.name))
+      .map((e) => e.name)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+    let repairedFrames = 0;
+    const bitmaps = new Map();
+    for (const fname of bmNames) {
+      const raw = await rpc.readFile(`${dir}/${fname}`, { priority: 0, timeoutMs: 10000 });
+      const { bytes, repaired } = sanitizeBmForFlipper(raw, meta.width, meta.height);
+      if (repaired) {
+        await rpc.writeFile(`${dir}/${fname}`, bytes);
+        repairedFrames++;
+      }
+      const m = fname.match(/^frame_(\d+)\.bm$/i);
+      if (m) bitmaps.set(Number(m[1]), decodeBm(bytes, meta.width, meta.height));
+    }
+
+    anim.bmIssue = null;
+    anim.width = meta.width;
+    anim.height = meta.height;
+    anim.frameRate = meta.frameRate;
+    anim.framesOrder = meta.framesOrder;
+    anim.duration = meta.duration;
+    anim.frameCount = new Set(meta.framesOrder).size;
+
+    await frameCache.set(cacheKey(anim.root, anim.name), {
+      width: meta.width,
+      height: meta.height,
+      frameRate: meta.frameRate,
+      framesOrder: meta.framesOrder,
+      duration: meta.duration,
+      bmIssue: null,
+      bitmaps,
+      complete: true,
+    });
+
+    if (repairedFrames > 0) {
+      store.needsReboot = true;
+      updateRebootState();
+      toast.show(`Repaired ${repairedFrames} frame(s) in "${anim.name}". Reboot Flipper to apply.`, "success", 5000);
+    } else {
+      toast.show(`"${anim.name}" frames verified OK.`, "info");
+    }
+
+    updateCardMetaInPlace(anim);
+    updateInfoBanner();
+    return repairedFrames;
+  } catch (err) {
+    toast.show(`Repair failed for ${anim.name}: ${err.message}`, "error", 5000);
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = "Repair";
+    }
+    return 0;
+  }
+}
+
+async function repairAllBrokenAnimations(triggerBtn = null) {
+  const broken = store.animations.filter((a) => a.bmIssue);
+  if (broken.length === 0 || !rpc.isConnected) return;
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = "Repairing...";
+  }
+  let totalFrames = 0;
+  for (const anim of broken) {
+    totalFrames += await repairAnimation(anim);
+  }
+  if (totalFrames > 0) {
+    toast.show(`Repaired ${totalFrames} frame(s) across ${broken.length} animation(s). Reboot to apply.`, "success", 5000);
+  }
+  updateInfoBanner();
+}
+
 async function saveManifest() {
   if (!rpc.isConnected) return;
   const activeAnims = store.animations.filter((a) => a.active);
   if (activeAnims.length > 0 && activeAnims.every((a) => Number(a.weight) <= 0)) {
     toast.show("At least one active animation must have Weight > 0 (otherwise Flipper will crash).", "error", 5000);
     return;
+  }
+  const activeCrashRisk = activeAnims.filter((a) => a.bmIssue?.severity === "crash");
+  if (activeCrashRisk.length > 0) {
+    const names = activeCrashRisk.map((a) => a.name).join(", ");
+    if (confirm(`"${names}" contains oversized .bm frames (>1028 B) that will crash Flipper Zero (furi_check failed). Auto-repair before saving?`)) {
+      for (const anim of activeCrashRisk) {
+        await repairAnimation(anim);
+      }
+    }
   }
   ui.btnSave.disabled = true;
   ui.btnSaveBar.disabled = true;
@@ -1036,6 +1215,7 @@ async function confirmDelete() {
 
     ui.deleteModal.hidden = true;
     closeDetailModal();
+    updateInfoBanner();
     renderGrid();
 
     if (failed === 0) {
@@ -1345,6 +1525,7 @@ async function uploadSelectedPackages() {
   const targetLabel = shortRootLabel(targetRoot);
   let uploadedCount = 0;
   let failedCount = 0;
+  let repairedFramesTotal = 0;
 
   try {
     await rpc.mkdir(targetRoot);
@@ -1358,6 +1539,7 @@ async function uploadSelectedPackages() {
 
       try {
         const files = await preparePackageForFlipper(pkg);
+        repairedFramesTotal += files.repairedCount || 0;
         const dirPath = `${targetRoot}/${pkg.name}`;
         await rpc.mkdir(dirPath);
 
@@ -1368,6 +1550,7 @@ async function uploadSelectedPackages() {
         if (pkg.previewBundle) {
           await frameCache.set(cacheKey(targetRoot, pkg.name), {
             ...pkg.previewBundle,
+            bmIssue: null,
             complete: true,
           });
         } else {
@@ -1378,6 +1561,7 @@ async function uploadSelectedPackages() {
         const existing = store.animations.find((a) => a.id === animId);
         if (existing) {
           if (activate) existing.active = true;
+          existing.bmIssue = null;
         } else {
           store.animations.push({
             id: animId,
@@ -1395,6 +1579,8 @@ async function uploadSelectedPackages() {
             frameRate: pkg.meta.frameRate,
             framesOrder: pkg.meta.framesOrder,
             frameCount: new Set(pkg.meta.framesOrder).size,
+            duration: pkg.meta.duration,
+            bmIssue: null,
             hasMeta: true,
             metaLoaded: true,
           });
@@ -1425,12 +1611,14 @@ async function uploadSelectedPackages() {
     store.importSelected.clear();
     ui.addModal.hidden = true;
 
+    const repairNote = repairedFramesTotal > 0 ? ` (auto-repaired ${repairedFramesTotal} invalid .bm frame(s))` : "";
     if (failedCount === 0) {
-      toast.show(`Uploaded ${uploadedCount} animation(s). Reboot Flipper to apply.`, "success", 5000);
+      toast.show(`Uploaded ${uploadedCount} animation(s)${repairNote}. Reboot Flipper to apply.`, "success", 5000);
     } else {
-      toast.show(`Uploaded ${uploadedCount} animation(s) (${failedCount} failed).`, "warn", 5000);
+      toast.show(`Uploaded ${uploadedCount} animation(s) (${failedCount} failed)${repairNote}.`, "warn", 5000);
     }
 
+    updateInfoBanner();
     renderGrid();
   } finally {
     store.importing = false;
@@ -1472,20 +1660,25 @@ async function installStoreItems(items, onProgress) {
 
       const dirPath = `${targetRoot}/${item.name}`;
       await rpc.mkdir(dirPath);
-      for (const f of downloaded) {
-        await rpc.writeFile(`${dirPath}/${f.filename}`, f.bytes);
-      }
-
       const bitmaps = new Map();
       for (const f of downloaded) {
-        const m = f.filename.match(/^frame_(\d+)\.bm$/);
-        if (m) bitmaps.set(Number(m[1]), decodeBm(f.bytes, meta.width, meta.height));
+        let bytesToWrite = f.bytes;
+        if (f.filename.endsWith(".bm")) {
+          const { bytes } = sanitizeBmForFlipper(f.bytes, meta.width, meta.height);
+          bytesToWrite = bytes;
+          const m = f.filename.match(/^frame_(\d+)\.bm$/);
+          if (m) bitmaps.set(Number(m[1]), decodeBm(bytesToWrite, meta.width, meta.height));
+        }
+        await rpc.writeFile(`${dirPath}/${f.filename}`, bytesToWrite);
       }
+
       await frameCache.set(cacheKey(targetRoot, item.name), {
         width: meta.width,
         height: meta.height,
         frameRate: meta.frameRate,
         framesOrder: meta.framesOrder,
+        duration: meta.duration,
+        bmIssue: null,
         bitmaps,
         complete: true,
       });
@@ -1494,6 +1687,7 @@ async function installStoreItems(items, onProgress) {
       const existing = store.animations.find((a) => a.id === animId);
       if (existing) {
         existing.active = true;
+        existing.bmIssue = null;
       } else {
         store.animations.push({
           id: animId,
@@ -1511,6 +1705,8 @@ async function installStoreItems(items, onProgress) {
           frameRate: meta.frameRate,
           framesOrder: meta.framesOrder,
           frameCount: new Set(meta.framesOrder).size,
+          duration: meta.duration,
+          bmIssue: null,
           hasMeta: true,
           metaLoaded: true,
         });
@@ -1528,6 +1724,7 @@ async function installStoreItems(items, onProgress) {
     store.savedSnapshot = snapshotAnimations(store.animations);
     store.savedRootSnapshots = captureRootSnapshots(store.animations);
     store.needsReboot = true;
+    updateInfoBanner();
     renderGrid();
     updateSaveState();
     toast.show(
@@ -1575,8 +1772,16 @@ function wireEvents() {
 
   if (isWebSerialSupported()) {
     navigator.serial.addEventListener("connect", async (event) => {
+      if (store.connected || store.connecting) return;
+      // Give Flipper Desktop & OS USB permissions time to settle after reboot
+      await new Promise((r) => setTimeout(r, 1200));
+      if (store.connected || store.connecting) return;
+      await connectFlipper(event.target, true);
       if (!store.connected && !store.connecting) {
-        await connectFlipper(event.target, true);
+        await new Promise((r) => setTimeout(r, 1500));
+        if (!store.connected && !store.connecting) {
+          await connectFlipper(event.target, true);
+        }
       }
     });
   }

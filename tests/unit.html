@@ -14,7 +14,7 @@
   <pre id="out">Running...</pre>
   <script type="module">
     import { encodeVarint, decodeVarint, fieldVarint, fieldString, decodeFields, concatBytes } from "../src/protocol/protobuf.js";
-    import { decodeBm, heatshrinkDecode } from "../src/codec/bmCodec.js";
+    import { decodeBm, encodeBm, heatshrinkDecode, heatshrinkEncode, inspectBm, sanitizeBmForFlipper } from "../src/codec/bmCodec.js";
     import { parseMetaTxt, parseManifestTxt, buildManifestTxt, updateMetaDuration } from "../src/codec/manifest.js";
 
     const logs = [];
@@ -95,6 +95,52 @@
       const updated = updateMetaDuration(orig, 60);
       assert(updated.includes("Duration: 60"), "Duration not updated");
       assert(updated.includes("Active cooldown: 7"), "Other fields not preserved");
+    });
+
+    test("heatshrinkEncode + decode round-trip on 1024B OLED bitmap", () => {
+      const bmp = new Uint8Array(1024);
+      for (let i = 0; i < 1024; i++) {
+        bmp[i] = i < 200 ? 0x00 : i < 400 ? 0xff : (i * 37 + (i >> 3)) & 0xff;
+      }
+      const bm = encodeBm(bmp);
+      assert(bm[0] === 0x01, "Expected compressed 0x01 header for compressible bitmap");
+      const compLen = bm[2] | (bm[3] << 8);
+      assert(bm.length === 4 + compLen, `Header compLen mismatch: ${compLen} vs ${bm.length - 4}`);
+      const info = inspectBm(bm, 128, 64);
+      assert(info.ok && info.decodedLength === 1024, `inspectBm failed: ${JSON.stringify(info)}`);
+      for (let i = 0; i < 1024; i++) {
+        assert(info.bitmap[i] === bmp[i], `Byte mismatch at ${i}`);
+      }
+    });
+
+    test("inspectBm + sanitizeBmForFlipper catches and repairs 1040B crash overflow", () => {
+      const oversized = new Uint8Array(1040);
+      for (let i = 0; i < 1040; i++) oversized[i] = (i * 13) & 0xff;
+      const badBm = encodeBm(oversized);
+      const badInfo = inspectBm(badBm, 128, 64);
+      assert(!badInfo.ok && badInfo.severity === "crash" && badInfo.decodedLength === 1040, "Failed to detect 1040B overflow");
+
+      const { bytes: fixedBm, repaired } = sanitizeBmForFlipper(badBm, 128, 64);
+      assert(repaired === true, "Expected repaired=true");
+      const fixedInfo = inspectBm(fixedBm, 128, 64);
+      assert(fixedInfo.ok && fixedInfo.decodedLength === 1024, "Sanitized .bm failed inspection");
+      for (let i = 0; i < 1024; i++) {
+        assert(fixedInfo.bitmap[i] === oversized[i], `Pixel lost at ${i}`);
+      }
+    });
+
+    test("inspectBm + sanitizeBmForFlipper repairs 944B short frame", () => {
+      const shortBmp = new Uint8Array(944);
+      shortBmp.fill(0xaa);
+      const badBm = encodeBm(shortBmp);
+      const badInfo = inspectBm(badBm, 128, 64);
+      assert(!badInfo.ok && badInfo.severity === "warn" && badInfo.decodedLength === 944, "Failed to detect 944B mismatch");
+
+      const { bytes: fixedBm, repaired } = sanitizeBmForFlipper(badBm, 128, 64);
+      assert(repaired === true, "Expected repaired=true");
+      const fixedInfo = inspectBm(fixedBm, 128, 64);
+      assert(fixedInfo.ok && fixedInfo.decodedLength === 1024, "Repaired short .bm failed inspection");
+      assert(fixedInfo.bitmap[943] === 0xaa && fixedInfo.bitmap[944] === 0x00, "Zero-padding mismatch");
     });
 
     const summary = failed === 0 ? `ALL ${logs.length} TESTS PASSED` : `${failed} TEST(S) FAILED`;
