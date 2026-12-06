@@ -986,6 +986,13 @@ code {
   margin-bottom: 14px;
 }
 
+.store-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .store-title {
   margin: 0;
   font-size: 18px;

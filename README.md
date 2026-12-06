@@ -53,6 +53,7 @@ Runs **100% client-side** in your browser — no backend server, no installation
 - Browse **733 pre-compiled `.bm` animations** indexed from 52 public GitHub repositories across 9 categories (`Cyber & Hacking`, `Gaming`, `Flipper Classics`, `Anime & Manga`, `Movies & TV`, `Cars & Synthwave`, `Retro & Pixel Art`, `Animals & Characters`, `Memes & Pop`) and sub-genres.
 - Live animated OLED previews stream directly from `raw.githubusercontent.com` and are cached in IndexedDB.
 - Install single animations in 1 click or **`Shift+Click`** multiple animations to batch-install them directly to your Flipper's SD card and `manifest.txt`.
+- Includes a **+ Submit a pack** button linked to a GitHub Issue Form so creators and community members can submit new original animation repositories.
 
 ### 7. Local Folder Import & PNG Conversion
 - Click **Add animations** to drag & drop or browse local folders (individual animations or full `asset_packs` / `dolphin` trees).
@@ -97,6 +98,14 @@ npm run build:catalog
 
 ---
 
+## Automated Catalog & Community Submissions
+
+- **Source Registry:** Indexed repositories are maintained in [`data/catalog-sources.json`](data/catalog-sources.json). Only original creator repositories containing pre-compiled `.bm` + `meta.txt` SFW animations are included (no animation dumps or re-uploads).
+- **Submitting a Pack:** Click **+ Submit a pack** in **More animations** to open the [Submit Animation Pack](https://github.com/Lotverp/Flipper-Anims/issues/new?template=submit-animation-pack.yml) Issue Form, or open a Pull Request adding an entry to `data/catalog-sources.json`.
+- **Automatic Updates:** The workflow [`.github/workflows/update-catalog.yml`](.github/workflows/update-catalog.yml) rebuilds `data/store-catalog.json` automatically every week (and whenever `data/catalog-sources.json` changes on `main`), triggering [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) to publish updates to GitHub Pages.
+
+---
+
 ## GitHub Pages Deployment
 
 The included workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) stages only the static web assets (`index.html`, `favicon.svg`, `manifest.webmanifest`, `.nojekyll`, `css/`, `src/`, `data/`) and deploys automatically on every push to `main`:
@@ -118,6 +127,7 @@ Flipper-Anims/
 ├── css/
 │   └── styles.css              # Hardware-tool stylesheet
 ├── data/
+│   ├── catalog-sources.json    # Curated list of original upstream GitHub repositories
 │   └── store-catalog.json      # Indexed community animation catalog (733 items)
 ├── scripts/
 │   ├── build-catalog.mjs       # GitHub catalog indexer (Node 18+ ESM)
@@ -144,8 +154,12 @@ Flipper-Anims/
 │       └── toast.js            # Toast notification manager
 ├── tests/
 │   └── unit.html               # Browser unit test suite
-└── .github/workflows/
-    └── deploy.yml              # GitHub Pages deployment workflow
+└── .github/
+    ├── ISSUE_TEMPLATE/
+    │   └── submit-animation-pack.yml  # Community pack submission form
+    └── workflows/
+        ├── deploy.yml                 # GitHub Pages deployment workflow
+        └── update-catalog.yml         # Automated catalog rebuild workflow
 ```
 
 ---

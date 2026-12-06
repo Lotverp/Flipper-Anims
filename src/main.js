@@ -2237,7 +2237,7 @@ function wireEvents() {
     closeDetailModal();
     pinAsPermanent(id);
   });
-  ui.btnDetailSetNow.addEventListener("click", () => {
+  ui.btnDetailSetNow?.addEventListener("click", () => {
     const id = store.detailAnimId;
     if (!id) return;
     closeDetailModal();

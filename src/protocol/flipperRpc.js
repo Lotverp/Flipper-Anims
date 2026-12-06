@@ -193,16 +193,40 @@ export class FlipperRpcClient {
       return this.deviceInfo();
     }
 
+    let usedAuthorized = false;
     if (!port) {
       const authorized = await this.getAuthorizedPorts();
-      port = authorized.length > 0 ? authorized[0] : await this.requestPort();
+      if (authorized.length > 0) {
+        port = authorized[0];
+        usedAuthorized = true;
+      } else {
+        port = await this.requestPort();
+      }
     }
 
+    try {
+      return await this._connectToPort(port);
+    } catch (err) {
+      if (usedAuthorized) {
+        // Stale authorized port: let the user explicitly pick the active Flipper port
+        const picked = await this.requestPort();
+        return await this._connectToPort(picked);
+      }
+      throw err;
+    }
+  }
+
+  async _connectToPort(port) {
     await this.disconnect();
     this._closing = false;
 
     try {
-      await port.open({ baudRate: 230400, bufferSize: 131072 });
+      await Promise.race([
+        port.open({ baudRate: 230400, bufferSize: 131072 }),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new FlipperRpcError("Timed out opening USB port. Replug Flipper Zero and retry.")), 8000)
+        ),
+      ]);
     } catch (err) {
       if (err?.name === "InvalidStateError") {
         // Already open
@@ -210,6 +234,8 @@ export class FlipperRpcClient {
         throw new FlipperRpcError(
           "Could not open USB port. Close qFlipper / qUnleashed or other tabs connected to the Flipper and retry."
         );
+      } else if (err instanceof FlipperRpcError) {
+        throw err;
       } else {
         throw new FlipperRpcError(`Failed to open USB port: ${err.message || err}`);
       }
@@ -221,8 +247,13 @@ export class FlipperRpcClient {
 
     this.port = port;
     this._rx.clear();
-    this._writer = port.writable.getWriter();
-    this._reader = port.readable.getReader();
+    try {
+      this._writer = port.writable.getWriter();
+      this._reader = port.readable.getReader();
+    } catch {
+      await this.disconnect();
+      throw new FlipperRpcError("USB serial stream is busy. Close other tabs or replug your Flipper Zero.");
+    }
     this._startReadLoop();
 
     try {

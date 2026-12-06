@@ -1,65 +1,11 @@
 #!/usr/bin/env node
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = dirname(__dirname);
-
-const REPOS = [
-  { repo: "WillyJL/Flipper-WatchDogs-AssetPack", branch: "main", defaultCat: "Cyber & Hacking", defaultGenre: "Watch Dogs" },
-  { repo: "naisatoh/Psyduck-Asset-Pack", branch: "main", defaultCat: "Gaming", defaultGenre: "Pokemon" },
-  { repo: "int0xmonkey/Haunter-Asset-Pack", branch: "main", defaultCat: "Gaming", defaultGenre: "Pokemon" },
-  { repo: "evillero/GTA-Asset-Pack", branch: "main", defaultCat: "Gaming", defaultGenre: "GTA" },
-  { repo: "evillero/Dexters_Laboratory-Asset-Pack", branch: "main", defaultCat: "Movies & TV", defaultGenre: "Movies & Shows" },
-  { repo: "evillero/Android-Asset-Pack", branch: "main", defaultCat: "Cyber & Hacking", defaultGenre: "Hacking & Tech" },
-  { repo: "evillero/flipper_animations", branch: "main" },
-  { repo: "Haseosama/FZ_Animations", branch: "main" },
-  { repo: "stopoxy/FZAnimations", branch: "main" },
-  { repo: "CharlesTheGreat77/FlipperZeroAnimation", branch: "main" },
-  { repo: "wrenchathome/flip0anims", branch: "main" },
-  { repo: "skizzophrenic/Talking-Sasquach", branch: "main" },
-  { repo: "HexxedBitHeadz/FlipperZeroWallpaper", branch: "main", defaultCat: "Anime & Manga", defaultGenre: "Anime" },
-  { repo: "topbillin/animations", branch: "main" },
-  { repo: "synthetikspace/SynthetikSpace-FZ-Animations", branch: "main" },
-  { repo: "LinusKay/flipperzero-animations", branch: "main" },
-  { repo: "bip3r/Flipper-Zero-Animations", branch: "main" },
-  { repo: "Khipher/Macabre-Asset-Pack", branch: "main", defaultCat: "Anime & Manga", defaultGenre: "Horror Manga" },
-  { repo: "skyhawkillusions/asset_packs", branch: "main" },
-  { repo: "oneamongthetrees/fz-gfx", branch: "main" },
-  { repo: "AbeNaws/FlipperZeroAssetPacks", branch: "main" },
-  { repo: "ATOMNFT/Flipper-Vault", branch: "main" },
-  { repo: "Clara81221/claire_flipper_anims", branch: "main" },
-  { repo: "Fiattarone/FlipperAnimations", branch: "main" },
-  { repo: "Pasinduoi/FlipperAnimations", branch: "main" },
-  { repo: "Parzivalglock/Flipper-animations-FR", branch: "main" },
-  { repo: "StavyBlofeld/ASSET-PACKS", branch: "main" },
-  { repo: "Scottarmy6/Flipper-animation", branch: "main" },
-  { repo: "DNZ1393/Flipper_Zero_Animation_files", branch: "main" },
-  { repo: "Lane863/flipper-asset-packs", branch: "main" },
-  { repo: "rohsec/Flipper-Zero-Animation-Pack-Football-Stars", branch: "main" },
-  { repo: "Flippits/flipper_zero_animations", branch: "main" },
-  { repo: "Gabry154/FZ_Customization", branch: "main" },
-  { repo: "Monstroxx/ReZero-flipper-asset-pack", branch: "main", defaultCat: "Anime & Manga", defaultGenre: "Anime" },
-  { repo: "kainsamara/Flipper-Zero-Animations", branch: "main" },
-  { repo: "pho5nix/BackToTheFlipper-Asset-Pack", branch: "main", defaultCat: "Movies & TV", defaultGenre: "Movies & Shows" },
-  { repo: "Dokka01/Flipper-zero-Dokkaebi-R6-Asset-pack", branch: "main", defaultCat: "Gaming", defaultGenre: "Video Games" },
-  { repo: "TEXploder/TEX-FZ-Anims", branch: "main" },
-  { repo: "flipperzeroindia/flipperzero-animations", branch: "main" },
-  { repo: "lewdalewda/LWDSQRD-s-flippers-anims-and-stuff", branch: "main" },
-  { repo: "michaeldufault/MicroD-Flipper-Pack", branch: "master" },
-  { repo: "michaeldufault/rabbit-labs-flipper-animation", branch: "main" },
-  { repo: "Dankof04/AssetPacks", branch: "main", defaultCat: "Gaming", defaultGenre: "Pokemon" },
-  { repo: "Davim09/flipper_3dprinting_animation", branch: "main", defaultCat: "Cyber & Hacking", defaultGenre: "Hacking & Tech" },
-  { repo: "Davim09/flipper_wardriving_animation", branch: "main", defaultCat: "Cyber & Hacking", defaultGenre: "Hacking & Tech" },
-  { repo: "NanashiTheNameless/ANBU-Flipper", branch: "main", defaultCat: "Anime & Manga", defaultGenre: "Anime" },
-  { repo: "Soulsender/flipper-custom", branch: "main" },
-  { repo: "fernandofei/Area31_flipper_animation", branch: "main", defaultCat: "Cyber & Hacking", defaultGenre: "Hacking & Tech" },
-  { repo: "fernandofei/H2HC_flipper_animation", branch: "main", defaultCat: "Cyber & Hacking", defaultGenre: "Hacking & Tech" },
-  { repo: "h0e4a0r1t/Flipper_Zero_iKun_Animation", branch: "main" },
-  { repo: "k4n3d4-sh0t4r0/Stickman-AssetPack-FlipperZero", branch: "main" },
-  { repo: "mnenkov/flipper-zero-animations", branch: "main" },
-];
+const SOURCES_PATH = join(ROOT_DIR, "data", "catalog-sources.json");
 
 const NSFW_BLOCKLIST = [
   "pornhub", "hentai", "nsfw", "boob", "tit", "nude", "naked", "sex",
@@ -81,13 +27,19 @@ const CATEGORIES = [
 ];
 
 async function ghJson(url) {
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent": "FlipperAnimsCatalogBuilder",
-      Accept: "application/vnd.github+json",
-    },
-  });
-  if (!res.ok) throw new Error(`GitHub API ${res.status}: ${url}`);
+  const headers = {
+    "User-Agent": "FlipperAnimsCatalogBuilder",
+    Accept: "application/vnd.github+json",
+  };
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    const err = new Error(`GitHub API ${res.status}: ${url}`);
+    err.status = res.status;
+    throw err;
+  }
   return res.json();
 }
 
@@ -144,14 +96,27 @@ function sanitizeDisplayName(name) {
 }
 
 async function main() {
+  const repos = JSON.parse(await readFile(SOURCES_PATH, "utf8"));
   const items = [];
   const seenNames = new Set();
   const seenSigs = new Set();
+  const activeSources = [];
 
-  for (const cfg of REPOS) {
+  for (const cfg of repos) {
     const owner = cfg.repo.split("/")[0];
-    console.log(`Scanning ${cfg.repo} (${cfg.branch})...`);
-    const tree = await ghJson(`https://api.github.com/repos/${cfg.repo}/git/trees/${cfg.branch}?recursive=1`);
+    const branch = cfg.branch || "main";
+    console.log(`Scanning ${cfg.repo} (${branch})...`);
+    let tree;
+    try {
+      tree = await ghJson(`https://api.github.com/repos/${cfg.repo}/git/trees/${branch}?recursive=1`);
+    } catch (err) {
+      if (err.status === 404 || err.status === 409) {
+        console.warn(`Skipping unavailable repo ${cfg.repo} (${err.status})`);
+        continue;
+      }
+      throw err;
+    }
+    activeSources.push(cfg.repo);
 
     const byDir = new Map();
     const sizeByDir = new Map();
@@ -201,7 +166,7 @@ async function main() {
         genre,
         author: owner,
         repo: cfg.repo,
-        rawBase: `https://raw.githubusercontent.com/${cfg.repo}/${cfg.branch}/${encodedDir}`,
+        rawBase: `https://raw.githubusercontent.com/${cfg.repo}/${branch}/${encodedDir}`,
         frameCount: bmFiles.length,
         sizeBytes,
         files: ["meta.txt", ...bmFiles],
@@ -223,13 +188,23 @@ async function main() {
     version: 1,
     count: items.length,
     categories: CATEGORIES.filter((c) => items.some((i) => i.category === c)),
-    sources: REPOS.map((r) => r.repo),
+    sources: activeSources,
     items,
   };
 
   await writeFile(outPath, JSON.stringify(payload), "utf8");
   const info = await stat(outPath);
-  console.log(`Wrote ${items.length} animations to ${outPath} (${Math.round(info.size / 1024)} KB)`);
+  console.log(`Wrote ${items.length} animations from ${activeSources.length} repos to ${outPath} (${Math.round(info.size / 1024)} KB)`);
+
+  // Keep static fallback counters in index.html in sync
+  const indexPath = join(ROOT_DIR, "index.html");
+  const html = await readFile(indexPath, "utf8");
+  const updatedHtml = html
+    .replace(/(<span id="navStoreCount" class="nav-badge">)\d+(<\/span>)/, `$1${items.length}$2`)
+    .replace(/(<span id="storeCountLabel" class="tag">)\d+ animations(<\/span>)/, `$1${items.length} animations$2`);
+  if (updatedHtml !== html) {
+    await writeFile(indexPath, updatedHtml, "utf8");
+  }
 }
 
 main().catch((err) => {

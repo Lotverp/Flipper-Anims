@@ -1,0 +1,64 @@
+name: Submit Animation Pack
+description: Suggest an original Flipper Zero animation repository to be indexed in "More animations".
+title: "[Pack]: "
+labels: ["catalog-submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submit a public GitHub repository to be included in **More animations**.
+        To ensure proper author attribution and avoid duplicates, **only original creator repositories** are accepted (no animation dumps or re-uploads).
+
+  - type: input
+    id: repo
+    attributes:
+      label: GitHub Repository
+      description: Public repository in `owner/repo` format or full GitHub URL.
+      placeholder: "username/my-flipper-animations"
+    validations:
+      required: true
+
+  - type: input
+    id: branch
+    attributes:
+      label: Default Branch
+      description: Branch containing the compiled animations (usually `main` or `master`).
+      value: "main"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Suggested Category (optional)
+      description: Leave as "Auto-detect" if the repository contains mixed themes.
+      options:
+        - Auto-detect
+        - Gaming
+        - Anime & Manga
+        - Cyber & Hacking
+        - Movies & TV
+        - Memes & Pop
+        - Retro & Pixel Art
+        - Cars & Synthwave
+        - Animals & Characters
+        - Flipper Classics
+      default: 0
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Requirements
+      options:
+        - label: This is the **original author's repository** (not a dump or third-party re-upload).
+          required: true
+        - label: Animation folders contain pre-compiled `meta.txt` and `frame_*.bm` files.
+          required: true
+        - label: All included animations are SFW (Safe For Work).
+          required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional Notes (optional)
+      description: Sub-genre suggestion, author credits, or anything else worth noting.
