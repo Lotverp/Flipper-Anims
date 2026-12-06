@@ -46,25 +46,37 @@
             More animation
             <span id="navStoreCount" class="nav-badge">360</span>
           </button>
+          <button id="navAddAnims" class="nav-tab" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Add animations
+          </button>
+          <button id="navGifToAnim" class="nav-tab" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M7 4v16M17 4v16M3 12h18" />
+            </svg>
+            GIF to Anim
+          </button>
+          <button id="navCreateGif" class="nav-tab" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" />
+              <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+            </svg>
+            Create your own gif
+          </button>
         </nav>
+      </div>
 
-        <span class="header-divider" aria-hidden="true"></span>
-
+      <div class="header-right">
         <div id="deviceBar" class="device-bar disconnected">
           <span class="status-dot" aria-hidden="true"></span>
           <span id="deviceName" class="device-name">Disconnected</span>
           <span id="deviceSub" class="device-sub">No USB device</span>
           <button id="btnConnectToggle" class="btn btn-sm" type="button">Connect</button>
         </div>
-      </div>
 
-      <div class="header-right">
-        <div id="rootSelectWrap" hidden>
-          <label for="rootSelect" class="sr-only">Flipper directory</label>
-          <select id="rootSelect" class="input select-sm"></select>
-        </div>
-
-        <button id="btnAddAnim" class="btn" type="button" disabled>Add animations</button>
         <button id="btnReboot" class="btn btn-reboot" type="button" hidden
           title="Reboot Flipper OS to reload animations">Reboot to apply changes</button>
         <button id="btnSave" class="btn btn-primary btn-sm" type="button" hidden>
@@ -125,6 +137,11 @@
           <div class="toolbar-left">
             <input id="searchInput" class="input search-input" type="search" placeholder="Filter by name..."
               autocomplete="off" />
+
+            <div id="rootSelectWrap" hidden>
+              <label for="rootSelect" class="sr-only">Flipper directory</label>
+              <select id="rootSelect" class="input select-sm"></select>
+            </div>
 
             <div class="segmented" role="tablist" aria-label="Filter status">
               <button class="seg-btn active" type="button" data-filter="all">All <span id="countAll"
@@ -220,6 +237,209 @@
         </div>
 
         <div id="storeGrid" class="anim-grid"></div>
+      </section>
+
+      <!-- Add Animations (From Folder / Pack) View -->
+      <section id="addAnimsView" class="store-view" hidden>
+        <div class="store-header">
+          <div>
+            <h1 class="store-title">Add animations</h1>
+            <p class="store-sub">Upload local Flipper animation folders or packs (<code>meta.txt</code> + <code>frame_*.bm</code> / <code>frame_*.png</code>).</p>
+          </div>
+          <span class="tag">Target: <code id="addTargetRoot">/ext/dolphin</code></span>
+        </div>
+
+        <div id="panelFromFolder" class="add-folder-panel">
+          <div id="dropZone" class="drop-zone">
+            <div class="drop-title">Drop animation folders or an entire pack here</div>
+            <p class="drop-sub">
+              Supports individual folders or parent directories like <code>asset_packs</code> / <code>dolphin</code> with
+              <code>meta.txt</code> and <code>frame_*.bm</code> or <code>frame_*.png</code> (PNGs are auto-converted to
+              <code>.bm</code>).
+            </p>
+            <button id="btnPickDirectory" class="btn btn-primary" type="button">Browse folder...</button>
+            <input id="fallbackFolderInput" type="file" webkitdirectory directory multiple hidden />
+          </div>
+
+          <div id="importBrowser" class="import-browser" hidden>
+            <div class="import-toolbar">
+              <input id="importSearch" class="input search-input" type="search"
+                placeholder="Filter local animations..." />
+              <select id="importGroupSelect" class="input select-sm"></select>
+              <button id="btnSelectAllNew" class="btn btn-sm" type="button">Select new</button>
+              <button id="btnClearSelection" class="btn btn-sm btn-ghost" type="button">Clear</button>
+            </div>
+            <div id="importGrid" class="local-grid"></div>
+          </div>
+
+          <div id="uploadProgressWrap" class="progress-panel" hidden>
+            <div class="progress-head">
+              <span id="uploadProgressText">Uploading...</span>
+              <span id="uploadProgressPct" class="mono">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="uploadProgressFill" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="add-folder-footer">
+            <label class="checkbox-label">
+              <input id="addActivateNow" type="checkbox" checked />
+              Enable immediately in <code>manifest.txt</code> (levels 0–30, weight 8)
+            </label>
+            <button id="btnConfirmImport" class="btn btn-primary" type="button" disabled>Upload selected (0)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GIF to Anim Studio View -->
+      <section id="gifStudioView" class="store-view" hidden>
+        <div class="store-header">
+          <div>
+            <h1 class="store-title">GIF to Anim</h1>
+            <p class="store-sub">Convert any animated GIF into 1-bit 128×64 <code>.bm</code> frames + <code>meta.txt</code> ready to install on Flipper.</p>
+          </div>
+          <span class="tag">128×64 • 1-bit .bm</span>
+        </div>
+
+        <div id="gifDropZone" class="drop-zone gif-drop-zone">
+          <div class="drop-title">Drop an animated .gif file here</div>
+          <p class="drop-sub">
+            Frames are resized to 128×64, enhanced, dithered, and Heatshrink-encoded into Flipper Zero <code>.bm</code> files ready to install over USB or download as a ZIP.
+          </p>
+          <button id="btnGifBrowse" class="btn btn-primary" type="button">Choose GIF file...</button>
+          <input id="gifFileInput" type="file" accept="image/gif,.gif" hidden />
+        </div>
+
+        <div id="gifWorkspace" class="gif-studio-grid" hidden>
+          <div class="gif-preview-col">
+            <div class="oled-stage">
+              <canvas id="gifPreviewCanvas" width="128" height="64"></canvas>
+              <div class="oled-stage-bar">
+                <button id="btnGifPlayPause" class="btn btn-sm" type="button">Pause</button>
+                <span id="gifFrameInfo" class="mono">Frame 1/1</span>
+              </div>
+            </div>
+
+            <div id="gifSourceMeta" class="gif-source-meta mono"></div>
+
+            <div class="gif-action-card">
+              <label class="checkbox-label">
+                <input id="gifActivateNow" type="checkbox" checked />
+                Enable immediately in <code>manifest.txt</code> on install
+              </label>
+
+              <div class="gif-action-buttons">
+                <button id="btnGifInstall" class="btn btn-primary" type="button" disabled>Install to Flipper</button>
+                <button id="btnGifDownloadZip" class="btn" type="button" disabled>Download ZIP</button>
+                <button id="btnGifChangeFile" class="btn btn-ghost" type="button">Change GIF</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="gif-controls-col form-stack">
+            <div class="gif-controls-header">
+              <h2 class="gif-controls-title">Conversion Settings</h2>
+              <button id="btnGifReset" class="btn btn-sm btn-ghost" type="button">Reset defaults</button>
+            </div>
+
+            <div class="form-field">
+              <label for="gifNameInput">Animation folder name</label>
+              <input id="gifNameInput" class="input" type="text" value="custom_gif" maxlength="48" autocomplete="off" />
+            </div>
+
+            <div class="form-two">
+              <div class="form-field">
+                <label for="gifResizeMode">Resize mode</label>
+                <select id="gifResizeMode" class="input">
+                  <option value="contain" selected>Fit (Keep aspect)</option>
+                  <option value="cover">Fill (Crop to 128×64)</option>
+                  <option value="stretch">Stretch (128×64)</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="gifDitherSelect">Dithering</label>
+                <select id="gifDitherSelect" class="input">
+                  <option value="floyd-steinberg" selected>Floyd-Steinberg</option>
+                  <option value="atkinson">Atkinson (Crisp OLED)</option>
+                  <option value="threshold">Threshold (No dither)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-two">
+              <div class="form-field">
+                <label for="gifFpsInput">Frame rate: <strong id="gifFpsVal">6 FPS</strong></label>
+                <input id="gifFpsInput" type="range" min="1" max="30" step="1" value="6" />
+              </div>
+              <div class="form-field">
+                <label for="gifDurationInput">Cycle duration in <code>meta.txt</code> (sec)</label>
+                <input id="gifDurationInput" class="input" type="number" min="15" max="86400" value="30" />
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="gifContrastInput">Contrast: <strong id="gifContrastVal">1.50×</strong></label>
+              <input id="gifContrastInput" type="range" min="0.5" max="3.0" step="0.05" value="1.5" />
+            </div>
+
+            <div class="form-field">
+              <label for="gifBrightnessInput">Brightness: <strong id="gifBrightnessVal">1.10×</strong></label>
+              <input id="gifBrightnessInput" type="range" min="0.4" max="2.0" step="0.05" value="1.1" />
+            </div>
+
+            <div class="form-field">
+              <label for="gifSharpnessInput">Sharpness: <strong id="gifSharpnessVal">1.80×</strong></label>
+              <input id="gifSharpnessInput" type="range" min="0" max="3.0" step="0.1" value="1.8" />
+            </div>
+
+            <div class="form-switch-row">
+              <div>
+                <div class="form-label-strong">Invert colors</div>
+                <div class="form-help">Swap black and orange pixels (useful for dark-background GIFs).</div>
+              </div>
+              <label class="switch">
+                <input id="gifInvertInput" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Create Your Own GIF (AI Prompt) View -->
+      <section id="createGifView" class="store-view" hidden>
+        <div class="store-header">
+          <div>
+            <h1 class="store-title">Create your own gif</h1>
+            <p class="store-sub">Generate a Flipper-ready monochrome pixel art GIF with AI, then convert it in <strong>GIF to Anim</strong>.</p>
+          </div>
+          <span class="tag">AI Prompt • 128×64</span>
+        </div>
+
+        <div class="ai-prompt-card">
+          <div class="ai-prompt-head">
+            <div>
+              <h2 class="gif-controls-title">AI Animation Prompt</h2>
+              <p class="ai-prompt-desc">
+                Want to create a custom Flipper animation from scratch? Paste this prompt into your favorite AI image/video generator and replace <code>[CONTENT DESCRIPTION]</code> with whatever subject or action you want:
+              </p>
+            </div>
+          </div>
+
+          <pre id="aiGifPromptText" class="code-box ai-prompt-box">1-bit monochrome black and white pixel art animated GIF of [CONTENT DESCRIPTION], crisp sharp pixels, no anti-aliasing, high contrast pure black (#000000) and pure white (#FFFFFF), centered subject on a solid background, retro handheld LCD screen aesthetic, clean seamless loop, clear bold silhouettes suited for a 128x64 monochrome display</pre>
+
+          <div class="ai-prompt-actions">
+            <button id="btnCopyAiPrompt" class="btn btn-primary" type="button">Copy prompt</button>
+            <button id="btnGoToGifConverter" class="btn" type="button">Open GIF to Anim →</button>
+          </div>
+
+          <ol class="connect-notes ai-prompt-steps">
+            <li>Copy the prompt above and replace <code>[CONTENT DESCRIPTION]</code> with your idea (e.g. <em>a sleeping cat</em>, <em>a spinning skull</em>).</li>
+            <li>Generate and download the animation as a <code>.gif</code> file.</li>
+            <li>Open <strong>GIF to Anim</strong> to convert it into 128×64 <code>.bm</code> frames and install it directly on your Flipper Zero.</li>
+          </ol>
+        </div>
       </section>
     </main>
 
@@ -355,63 +575,7 @@
     </div>
   </div>
 
-  <!-- Modal: Add / Import Animations -->
-  <div id="addModal" class="modal-backdrop" hidden>
-    <div class="modal modal-xl" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
-      <div class="modal-header">
-        <div>
-          <h2 id="addModalTitle" class="modal-title">Add animations</h2>
-          <p class="modal-sub">Target directory: <code id="addTargetRoot">/ext/dolphin</code></p>
-        </div>
-        <button class="icon-btn" type="button" data-close="addModal" aria-label="Close">×</button>
-      </div>
 
-      <div class="modal-body">
-        <div id="dropZone" class="drop-zone">
-          <div class="drop-title">Drop animation folders or an entire pack here</div>
-          <p class="drop-sub">
-            Supports individual folders or parent directories like <code>asset_packs</code> / <code>dolphin</code> with
-            <code>meta.txt</code> and <code>frame_*.bm</code> or <code>frame_*.png</code> (PNGs are auto-converted to
-            <code>.bm</code>).
-          </p>
-          <button id="btnPickDirectory" class="btn" type="button">Browse folder...</button>
-          <input id="fallbackFolderInput" type="file" webkitdirectory directory multiple hidden />
-        </div>
-
-        <div id="importBrowser" class="import-browser" hidden>
-          <div class="import-toolbar">
-            <input id="importSearch" class="input search-input" type="search"
-              placeholder="Filter local animations..." />
-            <select id="importGroupSelect" class="input select-sm"></select>
-            <button id="btnSelectAllNew" class="btn btn-sm" type="button">Select new</button>
-            <button id="btnClearSelection" class="btn btn-sm btn-ghost" type="button">Clear</button>
-          </div>
-          <div id="importGrid" class="local-grid"></div>
-        </div>
-
-        <div id="uploadProgressWrap" class="progress-panel" hidden>
-          <div class="progress-head">
-            <span id="uploadProgressText">Uploading...</span>
-            <span id="uploadProgressPct" class="mono">0%</span>
-          </div>
-          <div class="progress-track">
-            <div id="uploadProgressFill" class="progress-fill" style="width: 0%"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="modal-footer between">
-        <label class="checkbox-label">
-          <input id="addActivateNow" type="checkbox" checked />
-          Enable immediately in <code>manifest.txt</code> (levels 0–30, weight 8)
-        </label>
-        <div class="footer-right">
-          <button class="btn btn-ghost" type="button" data-close="addModal">Close</button>
-          <button id="btnConfirmImport" class="btn btn-primary" type="button" disabled>Upload selected (0)</button>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- Modal: Manifest Preview -->
   <div id="manifestModal" class="modal-backdrop" hidden>

@@ -15,7 +15,10 @@
   <script type="module">
     import { encodeVarint, decodeVarint, fieldVarint, fieldString, decodeFields, concatBytes } from "../src/protocol/protobuf.js";
     import { decodeBm, encodeBm, heatshrinkDecode, heatshrinkEncode, inspectBm, sanitizeBmForFlipper } from "../src/codec/bmCodec.js";
-    import { parseMetaTxt, parseManifestTxt, buildManifestTxt, updateMetaDuration } from "../src/codec/manifest.js";
+    import { buildManifestTxt, buildMetaTxt, parseManifestTxt, parseMetaTxt, updateMetaDuration } from "../src/codec/manifest.js";
+    import { convertRgbaFrameToBitmap, encodeBitmapFrame, sanitizeAnimName } from "../src/codec/gifConverter.js";
+    import { decodeGifPureJs } from "../src/codec/gifDecoder.js";
+    import { buildZip } from "../src/codec/zipBuilder.js";
 
     const logs = [];
     let failed = 0;
@@ -141,6 +144,56 @@
       const fixedInfo = inspectBm(fixedBm, 128, 64);
       assert(fixedInfo.ok && fixedInfo.decodedLength === 1024, "Repaired short .bm failed inspection");
       assert(fixedInfo.bitmap[943] === 0xaa && fixedInfo.bitmap[944] === 0x00, "Zero-padding mismatch");
+    });
+
+    test("buildMetaTxt + parseMetaTxt round-trip", () => {
+      const txt = buildMetaTxt({ width: 128, height: 64, frameCount: 4, frameRate: 8, duration: 30 });
+      const parsed = parseMetaTxt(txt);
+      assert(parsed.width === 128 && parsed.height === 64, "Dimensions mismatch");
+      assert(parsed.frameRate === 8 && parsed.duration === 30, "Framerate or duration mismatch");
+      assert(parsed.framesOrder.join(",") === "0,1,2,3", "Frames order mismatch");
+      assert(txt.includes("Passive frames: 4"), "Passive frames line missing");
+    });
+
+    test("convertRgbaFrameToBitmap + encodeBitmapFrame produces valid Flipper .bm", () => {
+      const rgba = new Uint8ClampedArray(64 * 32 * 4);
+      for (let i = 0; i < 64 * 32; i++) {
+        const dark = (i % 64) < 32;
+        rgba[i * 4] = dark ? 0 : 255;
+        rgba[i * 4 + 1] = dark ? 0 : 255;
+        rgba[i * 4 + 2] = dark ? 0 : 255;
+        rgba[i * 4 + 3] = 255;
+      }
+      const bmp = convertRgbaFrameToBitmap(rgba, 64, 32, { dither: "floyd-steinberg" });
+      assert(bmp.length === 1024, `Expected 1024B bitmap, got ${bmp.length}`);
+      const bm = encodeBitmapFrame(bmp);
+      const info = inspectBm(bm, 128, 64);
+      assert(info.ok && info.decodedLength === 1024, "Encoded .bm failed Flipper inspection");
+    });
+
+    test("sanitizeAnimName cleans filenames for Flipper folders", () => {
+      assert(sanitizeAnimName("My Cool GIF!!.gif") === "My_Cool_GIF", "Sanitize failed");
+      assert(sanitizeAnimName("   ") === "custom_gif", "Empty fallback failed");
+    });
+
+    test("decodeGifPureJs decodes a 1x1 GIF89a", () => {
+      const gif1x1 = new Uint8Array([
+        0x47,0x49,0x46,0x38,0x39,0x61, 0x01,0x00,0x01,0x00, 0x80,0x00,0x00,
+        0x00,0x00,0x00, 0xff,0xff,0xff,
+        0x21,0xf9,0x04,0x00,0x0a,0x00,0x00,0x00,
+        0x2c, 0x00,0x00,0x00,0x00, 0x01,0x00,0x01,0x00, 0x00,
+        0x02, 0x02, 0x44, 0x01, 0x00, 0x3b
+      ]);
+      const res = decodeGifPureJs(gif1x1);
+      assert(res.width === 1 && res.height === 1 && res.frames.length === 1, "GIF decode count mismatch");
+      assert(res.frames[0].rgba[0] === 0 && res.frames[0].delayMs === 100, "GIF pixel/delay mismatch");
+    });
+
+    test("buildZip produces valid local header and EOCD", () => {
+      const zip = buildZip([{ path: "test/meta.txt", bytes: new TextEncoder().encode("Version: 1\n") }]);
+      assert(zip[0] === 0x50 && zip[1] === 0x4b && zip[2] === 0x03 && zip[3] === 0x04, "Missing ZIP local header");
+      const eocdOffset = zip.length - 22;
+      assert(zip[eocdOffset] === 0x50 && zip[eocdOffset + 1] === 0x4b && zip[eocdOffset + 2] === 0x05 && zip[eocdOffset + 3] === 0x06, "Missing ZIP EOCD");
     });
 
     const summary = failed === 0 ? `ALL ${logs.length} TESTS PASSED` : `${failed} TEST(S) FAILED`;

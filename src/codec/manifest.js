@@ -111,6 +111,37 @@ export function buildManifestTxt(animations) {
   return lines.join("\n");
 }
 
+export function buildMetaTxt({
+  width = 128,
+  height = 64,
+  frameCount = 1,
+  frameRate = 6,
+  duration = 3600,
+} = {}) {
+  const count = Math.max(1, Math.round(Number(frameCount) || 1));
+  const fps = Math.max(1, Math.min(30, Math.round(Number(frameRate) || 6)));
+  const dur = Math.max(1, Math.min(86400, Math.round(Number(duration) || 3600)));
+  const order = Array.from({ length: count }, (_, i) => i).join(" ");
+
+  return [
+    "Filetype: Flipper Animation",
+    "Version: 1",
+    "",
+    `Width: ${width}`,
+    `Height: ${height}`,
+    `Passive frames: ${count}`,
+    "Active frames: 0",
+    `Frames order: ${order}`,
+    "Active cycles: 0",
+    `Frame rate: ${fps}`,
+    `Duration: ${dur}`,
+    "Active cooldown: 0",
+    "",
+    "Bubble slots: 0",
+    "",
+  ].join("\n");
+}
+
 export function updateMetaDuration(metaText, durationSeconds) {
   const sec = Math.max(1, Math.min(86400, Math.round(Number(durationSeconds) || 3600)));
   const eol = metaText.includes("\r\n") ? "\r\n" : "\n";

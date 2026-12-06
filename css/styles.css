@@ -127,15 +127,16 @@ code {
 .nav-tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 14px;
+  gap: 6px;
+  padding: 6px 12px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 4px;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -179,6 +180,7 @@ code {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  white-space: nowrap;
 }
 
 .status-dot {
@@ -1505,3 +1507,137 @@ code {
 .toast-info    { border-left: 3px solid var(--accent); }
 .toast-warn    { border-left: 3px solid #f59e0b; }
 .toast-leave   { opacity: 0; }
+
+/* GIF to Anim Studio */
+.gif-drop-zone {
+  padding: 48px 24px;
+}
+
+.gif-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 420px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .gif-studio-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gif-preview-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gif-source-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 0 2px;
+}
+
+.gif-action-card,
+.gif-controls-col {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.gif-action-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gif-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gif-action-buttons .btn-primary {
+  flex: 1 1 auto;
+}
+
+.gif-controls-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.gif-controls-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.drop-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.add-folder-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.add-folder-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.ai-prompt-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 820px;
+}
+
+.ai-prompt-desc {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.ai-prompt-box {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.55;
+  margin: 0;
+  user-select: all;
+}
+
+.ai-prompt-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-prompt-steps {
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}

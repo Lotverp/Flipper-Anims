@@ -13,6 +13,7 @@ import {
 } from "./ui/fileImport.js";
 import { drawBitmapToCanvas, OledAnimator } from "./ui/oledCanvas.js";
 import { AnimationStoreController } from "./ui/animationStore.js";
+import { GifStudioController } from "./ui/gifStudio.js";
 import { ToastManager } from "./ui/toast.js";
 import { escapeHtml, formatBytes } from "./utils/format.js";
 
@@ -23,13 +24,15 @@ const ui = {
   navMyFlipper: $("navMyFlipper"),
   navStore: $("navStore"),
   navStoreCount: $("navStoreCount"),
+  navAddAnims: $("navAddAnims"),
+  navGifToAnim: $("navGifToAnim"),
+  navCreateGif: $("navCreateGif"),
   deviceBar: $("deviceBar"),
   deviceName: $("deviceName"),
   deviceSub: $("deviceSub"),
   btnConnectToggle: $("btnConnectToggle"),
   rootSelectWrap: $("rootSelectWrap"),
   rootSelect: $("rootSelect"),
-  btnAddAnim: $("btnAddAnim"),
   btnReboot: $("btnReboot"),
   btnSave: $("btnSave"),
   btnSaveLabel: $("btnSaveLabel"),
@@ -87,7 +90,12 @@ const ui = {
   btnDetailPermanent: $("btnDetailPermanent"),
   btnDetailApply: $("btnDetailApply"),
 
-  addModal: $("addModal"),
+  addAnimsView: $("addAnimsView"),
+  gifStudioView: $("gifStudioView"),
+  createGifView: $("createGifView"),
+  aiGifPromptText: $("aiGifPromptText"),
+  btnCopyAiPrompt: $("btnCopyAiPrompt"),
+  btnGoToGifConverter: $("btnGoToGifConverter"),
   addTargetRoot: $("addTargetRoot"),
   dropZone: $("dropZone"),
   btnPickDirectory: $("btnPickDirectory"),
@@ -143,6 +151,33 @@ const ui = {
   storePreviewFolder: $("storePreviewFolder"),
   storePreviewRepo: $("storePreviewRepo"),
   btnStorePreviewInstall: $("btnStorePreviewInstall"),
+
+  gifDropZone: $("gifDropZone"),
+  btnGifBrowse: $("btnGifBrowse"),
+  gifFileInput: $("gifFileInput"),
+  gifWorkspace: $("gifWorkspace"),
+  gifPreviewCanvas: $("gifPreviewCanvas"),
+  btnGifPlayPause: $("btnGifPlayPause"),
+  gifFrameInfo: $("gifFrameInfo"),
+  gifSourceMeta: $("gifSourceMeta"),
+  gifActivateNow: $("gifActivateNow"),
+  btnGifInstall: $("btnGifInstall"),
+  btnGifDownloadZip: $("btnGifDownloadZip"),
+  btnGifChangeFile: $("btnGifChangeFile"),
+  btnGifReset: $("btnGifReset"),
+  gifNameInput: $("gifNameInput"),
+  gifResizeMode: $("gifResizeMode"),
+  gifDitherSelect: $("gifDitherSelect"),
+  gifFpsInput: $("gifFpsInput"),
+  gifFpsVal: $("gifFpsVal"),
+  gifDurationInput: $("gifDurationInput"),
+  gifContrastInput: $("gifContrastInput"),
+  gifContrastVal: $("gifContrastVal"),
+  gifBrightnessInput: $("gifBrightnessInput"),
+  gifBrightnessVal: $("gifBrightnessVal"),
+  gifSharpnessInput: $("gifSharpnessInput"),
+  gifSharpnessVal: $("gifSharpnessVal"),
+  gifInvertInput: $("gifInvertInput"),
 
   toastContainer: $("toastContainer"),
 };
@@ -325,17 +360,35 @@ function setActiveView(view) {
   activeView = view;
   ui.navMyFlipper.classList.toggle("active", view === "flipper");
   ui.navStore.classList.toggle("active", view === "store");
+  ui.navAddAnims.classList.toggle("active", view === "add");
+  ui.navGifToAnim.classList.toggle("active", view === "gif");
+  ui.navCreateGif.classList.toggle("active", view === "create_gif");
+
+  ui.heroConnect.hidden = true;
+  ui.workspace.hidden = true;
+  ui.storeView.hidden = true;
+  ui.addAnimsView.hidden = true;
+  ui.gifStudioView.hidden = true;
+  ui.createGifView.hidden = true;
+  ui.storeSelectionBar.hidden = true;
+  ui.selectionBar.hidden = true;
 
   if (view === "store") {
-    ui.heroConnect.hidden = true;
-    ui.workspace.hidden = true;
     ui.storeView.hidden = false;
-    ui.selectionBar.hidden = true;
     animationStore.ensureLoaded();
     animationStore.refreshInstalledBadges();
+  } else if (view === "add") {
+    ui.addAnimsView.hidden = false;
+    ui.addTargetRoot.textContent = getUploadTargetRoot();
+    ui.uploadProgressWrap.hidden = true;
+    renderImportBrowser();
+    updateImportButton();
+  } else if (view === "gif") {
+    ui.gifStudioView.hidden = false;
+    gifStudio.refreshConnectionState();
+  } else if (view === "create_gif") {
+    ui.createGifView.hidden = false;
   } else {
-    ui.storeView.hidden = true;
-    ui.storeSelectionBar.hidden = true;
     ui.heroConnect.hidden = store.connected;
     ui.workspace.hidden = !store.connected;
     updateSelectionUI();
@@ -357,9 +410,11 @@ function renderConnectionUI(errorMsg = "") {
       ui.heroConnect.hidden = true;
       ui.workspace.hidden = false;
     }
-    ui.btnAddAnim.disabled = false;
     ui.btnSave.disabled = false;
     updateRebootState();
+    gifStudio.refreshConnectionState();
+    updateImportButton();
+    ui.addTargetRoot.textContent = getUploadTargetRoot();
   } else {
     store.needsReboot = false;
     ui.deviceBar.classList.add(errorMsg ? "error" : "disconnected");
@@ -373,12 +428,13 @@ function renderConnectionUI(errorMsg = "") {
       ui.workspace.hidden = true;
     }
     ui.rootSelectWrap.hidden = true;
-    ui.btnAddAnim.disabled = true;
     ui.btnSave.hidden = true;
     ui.btnSave.disabled = true;
     ui.unsavedBar.hidden = true;
     ui.selectionBar.hidden = true;
     updateRebootState();
+    gifStudio.refreshConnectionState();
+    updateImportButton();
   }
 }
 
@@ -1124,7 +1180,9 @@ async function saveManifest() {
 
     store.savedSnapshot = snapshotAnimations(store.animations);
     store.savedRootSnapshots = captureRootSnapshots(store.animations);
-    store.needsReboot = true;
+    if (writtenRoots > 0) {
+      store.needsReboot = true;
+    }
     updateSaveState();
     const activeCount = store.animations.filter((a) => a.active).length;
     toast.show(
@@ -1172,7 +1230,7 @@ async function confirmDelete() {
   ui.deleteProgressWrap.hidden = false;
 
   const deletedIds = new Set();
-  const touchedRoots = new Set();
+  const touchedActiveRoots = new Set();
   let failed = 0;
 
   try {
@@ -1190,7 +1248,7 @@ async function confirmDelete() {
         await rpc.deletePath(`${anim.root}/${anim.name}`, true);
         await frameCache.delete(cacheKey(anim.root, anim.name));
         deletedIds.add(id);
-        touchedRoots.add(anim.root);
+        if (anim.active) touchedActiveRoots.add(anim.root);
         store.selectedIds.delete(id);
       } catch (err) {
         failed++;
@@ -1204,13 +1262,12 @@ async function confirmDelete() {
       ui.deleteProgressFill.style.width = "100%";
 
       store.animations = store.animations.filter((a) => !deletedIds.has(a.id));
-      for (const r of touchedRoots) {
+      for (const r of touchedActiveRoots) {
         const listForRoot = store.animations.filter((a) => a.root === r);
         await rpc.writeFile(`${r}/manifest.txt`, stringToBytes(buildManifestTxt(listForRoot)));
       }
       store.savedSnapshot = snapshotAnimations(store.animations);
       store.savedRootSnapshots = captureRootSnapshots(store.animations);
-      store.needsReboot = true;
     }
 
     ui.deleteModal.hidden = true;
@@ -1406,13 +1463,7 @@ function closeDetailModal() {
   ui.detailModal.hidden = true;
 }
 
-// Add / Import Modal
-function openAddModal() {
-  ui.addTargetRoot.textContent = getUploadTargetRoot();
-  ui.uploadProgressWrap.hidden = true;
-  renderImportBrowser();
-  ui.addModal.hidden = false;
-}
+// Add Animations (From Folder / Pack)
 
 function handleScannedPackages(packages) {
   if (!packages.length) {
@@ -1507,12 +1558,20 @@ function renderImportBrowser() {
 
 function updateImportButton() {
   const count = store.importSelected.size;
+  if (!store.connected) {
+    ui.btnConfirmImport.disabled = store.importing || count === 0;
+    ui.btnConfirmImport.textContent = count > 0 ? `Connect USB to upload (${count})` : "Upload selected (0)";
+    return;
+  }
   ui.btnConfirmImport.disabled = store.importing || count === 0;
   ui.btnConfirmImport.textContent = store.importing ? "Uploading..." : `Upload selected (${count})`;
 }
 
 async function uploadSelectedPackages() {
-  if (!rpc.isConnected) return;
+  if (!rpc.isConnected) {
+    await connectFlipper(null, false);
+    return;
+  }
   const selectedPkgs = store.importPackages.filter((p) => store.importSelected.has(p.id));
   if (selectedPkgs.length === 0) return;
 
@@ -1592,10 +1651,6 @@ async function uploadSelectedPackages() {
       }
     }
 
-    if (uploadedCount > 0) {
-      store.needsReboot = true;
-    }
-
     if (activate && uploadedCount > 0) {
       ui.uploadProgressText.textContent = "Updating manifest.txt...";
       const listForRoot = store.animations.filter((a) => a.root === targetRoot);
@@ -1603,17 +1658,18 @@ async function uploadSelectedPackages() {
       await rpc.writeFile(`${targetRoot}/manifest.txt`, stringToBytes(manifestText));
       store.savedSnapshot = snapshotAnimations(store.animations);
       store.savedRootSnapshots = captureRootSnapshots(store.animations);
+      store.needsReboot = true;
     }
 
     ui.uploadProgressPct.textContent = "100%";
     ui.uploadProgressFill.style.width = "100%";
 
     store.importSelected.clear();
-    ui.addModal.hidden = true;
 
     const repairNote = repairedFramesTotal > 0 ? ` (auto-repaired ${repairedFramesTotal} invalid .bm frame(s))` : "";
+    const rebootNote = activate ? " Reboot Flipper to apply." : "";
     if (failedCount === 0) {
-      toast.show(`Uploaded ${uploadedCount} animation(s)${repairNote}. Reboot Flipper to apply.`, "success", 5000);
+      toast.show(`Uploaded ${uploadedCount} animation(s)${repairNote}.${rebootNote}`, "success", 5000);
     } else {
       toast.show(`Uploaded ${uploadedCount} animation(s) (${failedCount} failed)${repairNote}.`, "warn", 5000);
     }
@@ -1749,10 +1805,135 @@ const animationStore = new AnimationStoreController({
   onRequestConnect: () => connectFlipper(null, false),
 });
 
+async function installGifAnimation(pkg) {
+  if (!rpc.isConnected) return;
+  const targetRoot = getUploadTargetRoot();
+  const targetLabel = shortRootLabel(targetRoot);
+  await rpc.mkdir(targetRoot);
+
+  const dirPath = `${targetRoot}/${pkg.name}`;
+  await rpc.mkdir(dirPath);
+
+  for (const f of pkg.files) {
+    await rpc.writeFile(`${dirPath}/${f.filename}`, f.bytes);
+  }
+
+  await frameCache.set(cacheKey(targetRoot, pkg.name), {
+    ...pkg.previewBundle,
+    duration: pkg.meta.duration,
+    bmIssue: null,
+    complete: true,
+  });
+
+  const animId = `${targetRoot}/${pkg.name}`;
+  const existing = store.animations.find((a) => a.id === animId);
+  if (existing) {
+    if (pkg.activate) existing.active = true;
+    existing.width = pkg.meta.width;
+    existing.height = pkg.meta.height;
+    existing.frameRate = pkg.meta.frameRate;
+    existing.framesOrder = pkg.meta.framesOrder;
+    existing.frameCount = pkg.meta.framesOrder.length;
+    existing.duration = pkg.meta.duration;
+    existing.bmIssue = null;
+  } else {
+    store.animations.push({
+      id: animId,
+      root: targetRoot,
+      rootLabel: targetLabel,
+      name: pkg.name,
+      active: pkg.activate,
+      minButthurt: 0,
+      maxButthurt: 14,
+      minLevel: 0,
+      maxLevel: 30,
+      weight: 8,
+      width: pkg.meta.width,
+      height: pkg.meta.height,
+      frameRate: pkg.meta.frameRate,
+      framesOrder: pkg.meta.framesOrder,
+      frameCount: pkg.meta.framesOrder.length,
+      duration: pkg.meta.duration,
+      bmIssue: null,
+      hasMeta: true,
+      metaLoaded: true,
+    });
+  }
+
+  if (pkg.activate) {
+    const listForRoot = store.animations.filter((a) => a.root === targetRoot);
+    const manifestText = buildManifestTxt(listForRoot);
+    await rpc.writeFile(`${targetRoot}/manifest.txt`, stringToBytes(manifestText));
+    store.savedSnapshot = snapshotAnimations(store.animations);
+    store.savedRootSnapshots = captureRootSnapshots(store.animations);
+    store.needsReboot = true;
+  }
+
+  updateRebootState();
+  updateInfoBanner();
+  renderGrid();
+  updateSaveState();
+  toast.show(
+    pkg.activate
+      ? `Installed "${pkg.name}" to ${dirPath}. Reboot Flipper to apply.`
+      : `Installed "${pkg.name}" to ${dirPath} (inactive).`,
+    "success",
+    5000
+  );
+}
+
+const gifStudio = new GifStudioController({
+  elements: {
+    dropZone: ui.gifDropZone,
+    btnBrowse: ui.btnGifBrowse,
+    fileInput: ui.gifFileInput,
+    workspace: ui.gifWorkspace,
+    previewCanvas: ui.gifPreviewCanvas,
+    btnPlayPause: ui.btnGifPlayPause,
+    frameInfo: ui.gifFrameInfo,
+    sourceMeta: ui.gifSourceMeta,
+    activateNow: ui.gifActivateNow,
+    btnInstall: ui.btnGifInstall,
+    btnDownloadZip: ui.btnGifDownloadZip,
+    btnChangeFile: ui.btnGifChangeFile,
+    btnReset: ui.btnGifReset,
+    nameInput: ui.gifNameInput,
+    resizeMode: ui.gifResizeMode,
+    ditherSelect: ui.gifDitherSelect,
+    fpsInput: ui.gifFpsInput,
+    fpsVal: ui.gifFpsVal,
+    durationInput: ui.gifDurationInput,
+    contrastInput: ui.gifContrastInput,
+    contrastVal: ui.gifContrastVal,
+    brightnessInput: ui.gifBrightnessInput,
+    brightnessVal: ui.gifBrightnessVal,
+    sharpnessInput: ui.gifSharpnessInput,
+    sharpnessVal: ui.gifSharpnessVal,
+    invertInput: ui.gifInvertInput,
+  },
+  animator,
+  toast,
+  isConnected: () => store.connected,
+  onInstallAnimation: installGifAnimation,
+  onRequestConnect: () => connectFlipper(null, false),
+});
+
 // Events
 function wireEvents() {
   ui.navMyFlipper.addEventListener("click", () => setActiveView("flipper"));
   ui.navStore.addEventListener("click", () => setActiveView("store"));
+  ui.navAddAnims.addEventListener("click", () => setActiveView("add"));
+  ui.navGifToAnim.addEventListener("click", () => setActiveView("gif"));
+  ui.navCreateGif.addEventListener("click", () => setActiveView("create_gif"));
+  ui.btnCopyAiPrompt.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(ui.aiGifPromptText.textContent.trim());
+      toast.show("Prompt copied to clipboard!", "success");
+    } catch {
+      toast.show("Could not copy prompt automatically.", "warn");
+    }
+  });
+  ui.btnGoToGifConverter.addEventListener("click", () => setActiveView("gif"));
   ui.btnHeroConnect.addEventListener("click", () => connectFlipper(null, false));
   ui.btnConnectToggle.addEventListener("click", () => {
     if (store.connected) {
@@ -1794,7 +1975,6 @@ function wireEvents() {
     loadAnimations(ui.rootSelect.value);
   });
 
-  ui.btnAddAnim.addEventListener("click", openAddModal);
   ui.btnReboot.addEventListener("click", rebootFlipper);
   ui.btnRebootBar.addEventListener("click", rebootFlipper);
   ui.btnSave.addEventListener("click", saveManifest);
@@ -2079,7 +2259,6 @@ function wireEvents() {
     if (store.importing || store.deleting) return;
     const anyModalOpen =
       !ui.detailModal.hidden ||
-      !ui.addModal.hidden ||
       !ui.manifestModal.hidden ||
       !ui.deleteModal.hidden ||
       !ui.storePreviewModal.hidden;
@@ -2088,7 +2267,6 @@ function wireEvents() {
       if (anyModalOpen) {
         closeDetailModal();
         animationStore.closePreviewModal();
-        ui.addModal.hidden = true;
         ui.manifestModal.hidden = true;
         ui.deleteModal.hidden = true;
       } else if (activeView === "flipper" && store.selectedIds.size > 0) {
