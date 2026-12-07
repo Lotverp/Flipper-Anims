@@ -1,3 +1,6 @@
+export const MAX_ANIMATION_WEIGHT = 255;
+export const MAX_ANIMATION_DURATION = 65535;
+
 export function parseMetaTxt(text) {
   const meta = {
     width: 128,
@@ -103,12 +106,39 @@ export function buildManifestTxt(animations) {
       `Max butthurt: ${clampInt(anim.maxButthurt, 0, 14, 14)}`,
       `Min level: ${clampInt(anim.minLevel, 0, 30, 0)}`,
       `Max level: ${clampInt(anim.maxLevel, 0, 30, 30)}`,
-      `Weight: ${clampInt(anim.weight, 0, 14, 8)}`
+      `Weight: ${clampInt(anim.weight, 0, MAX_ANIMATION_WEIGHT, 8)}`
     );
   }
 
   lines.push("");
   return lines.join("\n");
+}
+
+export function boostWeightsForInternalSuppression(animations) {
+  const groups = new Map();
+  for (const a of animations) {
+    const key = a.root || "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(a);
+  }
+
+  let changed = 0;
+  for (const list of groups.values()) {
+    const activePositive = list.filter((a) => a.active && Number(a.weight) > 0);
+    if (activePositive.length === 0) continue;
+    const maxW = Math.max(...activePositive.map((a) => Number(a.weight)));
+    if (maxW <= 0 || maxW >= MAX_ANIMATION_WEIGHT) continue;
+
+    const scale = MAX_ANIMATION_WEIGHT / maxW;
+    for (const a of activePositive) {
+      const next = Math.max(1, Math.min(MAX_ANIMATION_WEIGHT, Math.round(Number(a.weight) * scale)));
+      if (next !== Number(a.weight)) {
+        a.weight = next;
+        changed++;
+      }
+    }
+  }
+  return changed;
 }
 
 export function buildMetaTxt({
@@ -120,7 +150,7 @@ export function buildMetaTxt({
 } = {}) {
   const count = Math.max(1, Math.round(Number(frameCount) || 1));
   const fps = Math.max(1, Math.min(30, Math.round(Number(frameRate) || 6)));
-  const dur = Math.max(1, Math.min(86400, Math.round(Number(duration) || 3600)));
+  const dur = Math.max(1, Math.min(MAX_ANIMATION_DURATION, Math.round(Number(duration) || 3600)));
   const order = Array.from({ length: count }, (_, i) => i).join(" ");
 
   return [
@@ -143,7 +173,7 @@ export function buildMetaTxt({
 }
 
 export function updateMetaDuration(metaText, durationSeconds) {
-  const sec = Math.max(1, Math.min(86400, Math.round(Number(durationSeconds) || 3600)));
+  const sec = Math.max(1, Math.min(MAX_ANIMATION_DURATION, Math.round(Number(durationSeconds) || 3600)));
   const eol = metaText.includes("\r\n") ? "\r\n" : "\n";
 
   if (/^Duration:\s*[^\r\n]*/m.test(metaText)) {

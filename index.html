@@ -46,7 +46,7 @@
               <rect x="14" y="14" width="7" height="7" rx="1" />
             </svg>
             More animations
-            <span id="navStoreCount" class="nav-badge">733</span>
+            <span id="navStoreCount" class="nav-badge">860</span>
           </button>
           <button id="navAddAnims" class="nav-tab" type="button">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -67,6 +67,15 @@
               <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
             </svg>
             Create your own gif
+          </button>
+          <button id="navPassport" class="nav-tab" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <circle cx="9" cy="10.5" r="2.2" />
+              <path d="M6.5 16c.6-1.5 1.5-2.2 2.5-2.2s1.9.7 2.5 2.2" />
+              <path d="M14 9h4M14 12.5h4M14 16h2.5" />
+            </svg>
+            Passport
           </button>
         </nav>
       </div>
@@ -173,7 +182,7 @@
                 <option value="1800">Cycle: 30 min</option>
                 <option value="3600">Cycle: 1 hour (default)</option>
               </select>
-              <input id="cycleCustomInput" class="input input-sm cycle-sec-input" type="number" min="1" max="86400" placeholder="sec" aria-label="Custom cycle duration in seconds" />
+              <input id="cycleCustomInput" class="input input-sm cycle-sec-input" type="number" min="1" max="65535" placeholder="sec" aria-label="Custom cycle duration in seconds" />
               <button id="btnCycleApply" class="btn btn-sm" type="button" title="Apply custom seconds to selected (or active) animations">Set s</button>
             </div>
 
@@ -191,6 +200,7 @@
                 <button class="dropdown-item" type="button" data-bulk="deactivate_filtered">Disable all visible</button>
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item" type="button" data-bulk="levels_all">Set levels 0–30 for all</button>
+                <button class="dropdown-item" type="button" data-bulk="boost_weights">Maximize weights (suppress stock TV anim)</button>
                 <button class="dropdown-item" type="button" data-bulk="weight_all">Set weight for all...</button>
                 <button class="dropdown-item" type="button" data-bulk="delete_system">Delete all system animations...</button>
                 <div class="dropdown-sep"></div>
@@ -222,7 +232,7 @@
           </div>
           <div class="store-header-actions">
             <a class="btn btn-sm" href="https://github.com/Lotverp/Flipper-Anims/issues/new?template=submit-animation-pack.yml" target="_blank" rel="noopener noreferrer" title="Suggest an original GitHub animation repository">+ Submit a pack</a>
-            <span id="storeCountLabel" class="tag">733 animations</span>
+            <span id="storeCountLabel" class="tag">860 animations</span>
           </div>
         </div>
 
@@ -298,7 +308,7 @@
           <div class="add-folder-footer">
             <label class="checkbox-label">
               <input id="addActivateNow" type="checkbox" checked />
-              Enable immediately in <code>manifest.txt</code> (levels 0–30, weight 8)
+              Enable immediately in <code>manifest.txt</code> (levels 0–30, matching active weight)
             </label>
             <button id="btnConfirmImport" class="btn btn-primary" type="button" disabled>Upload selected (0)</button>
           </div>
@@ -387,7 +397,7 @@
               </div>
               <div class="form-field">
                 <label for="gifDurationInput">Cycle duration in <code>meta.txt</code> (sec)</label>
-                <input id="gifDurationInput" class="input" type="number" min="15" max="86400" value="30" />
+                <input id="gifDurationInput" class="input" type="number" min="15" max="65535" value="30" />
               </div>
             </div>
 
@@ -452,6 +462,217 @@
             <li>Generate and download the animation as a <code>.gif</code> file.</li>
             <li>Open <strong>GIF to Anim</strong> to convert it into 128×64 <code>.bm</code> frames and install it directly on your Flipper Zero.</li>
           </ol>
+        </div>
+      </section>
+
+      <!-- Passport Customizer View (Backgrounds + Profile Pictures + Custom Creator) -->
+      <section id="passportView" class="store-view" hidden>
+        <div class="store-header">
+          <div>
+            <h1 class="store-title">Passport Customizer</h1>
+          </div>
+          <div class="store-header-actions">
+            <button id="btnOpenPassportCreator" class="btn btn-sm btn-primary" type="button">+ Create custom BG / PFP</button>
+            <span class="tag">Momentum / RM / Xtreme</span>
+          </div>
+        </div>
+
+        <div id="passportFwNote" class="alert alert-info passport-fw-note">
+          <span>
+            Custom Passport <code>.bmx</code> assets are installed into <code>/ext/asset_packs/&lt;Pack&gt;/Icons/Passport/</code>. On Flipper Zero, select your pack in <strong>Momentum → Interface → Graphics → Asset Pack</strong> (Official &amp; Unleashed do not load external <code>.bmx</code> icons).
+          </span>
+        </div>
+
+        <!-- Live Passport Composer -->
+        <div class="passport-composer">
+          <div class="passport-stage-col">
+            <div class="oled-stage">
+              <canvas id="passportCompositeCanvas" width="128" height="64"></canvas>
+              <div class="oled-stage-bar">
+                <div class="segmented passport-mood-tabs" role="tablist" aria-label="Preview mood">
+                  <button class="seg-btn active js-passport-mood" type="button" data-mood="happy">Happy</button>
+                  <button class="seg-btn js-passport-mood" type="button" data-mood="okay">Okay</button>
+                  <button class="seg-btn js-passport-mood" type="button" data-mood="bad">Angry</button>
+                </div>
+                <span class="mono">128×64 Live Preview</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="passport-install-col form-stack">
+            <div class="gif-controls-header">
+              <h2 class="gif-controls-title">Staged Passport Assets</h2>
+              <span class="tag">Icons/Passport/*.bmx</span>
+            </div>
+
+            <div id="passportSlotList" class="passport-slot-list"></div>
+
+            <div class="form-field">
+              <label for="passportPackSelect">Target Asset Pack on SD card</label>
+              <select id="passportPackSelect" class="input"></select>
+            </div>
+
+            <div id="passportNewPackWrap" class="form-field">
+              <label for="passportNewPackInput">New Asset Pack folder name</label>
+              <input id="passportNewPackInput" class="input" type="text" value="Custom_Passport" maxlength="32" autocomplete="off" />
+            </div>
+
+            <div class="gif-action-buttons">
+              <button id="btnPassportInstall" class="btn btn-primary" type="button" disabled>Install Passport to Flipper</button>
+              <button id="btnPassportDownloadZip" class="btn" type="button" disabled>Download Pack ZIP</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-navigation inside Passport -->
+        <div class="passport-subnav">
+          <div class="segmented" role="tablist" aria-label="Passport sections">
+            <button id="passportTabBg" class="seg-btn active" type="button">
+              Backgrounds <span id="passportBgCount" class="seg-count">13</span>
+            </button>
+            <button id="passportTabPfp" class="seg-btn" type="button">
+              Profile Pictures <span id="passportPfpCount" class="seg-count">63</span>
+            </button>
+            <button id="passportTabCreate" class="seg-btn" type="button">
+              Create Custom (.bmx)
+            </button>
+          </div>
+        </div>
+
+        <div id="passportLoading" class="loading-row" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Loading Passport catalog...</span>
+        </div>
+
+        <!-- Backgrounds Gallery -->
+        <div id="passportBgPanel">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <input id="passportBgSearch" class="input search-input" type="search" placeholder="Search 128×64 backgrounds..." autocomplete="off" />
+            </div>
+            <div class="toolbar-right">
+              <span class="toolbar-hint">Click any background to preview in Passport above</span>
+            </div>
+          </div>
+          <div id="passportBgGrid" class="anim-grid"></div>
+        </div>
+
+        <!-- Profile Pictures Gallery -->
+        <div id="passportPfpPanel" hidden>
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <input id="passportPfpSearch" class="input search-input" type="search" placeholder="Search 46×49 profile pictures..." autocomplete="off" />
+              <select id="passportPfpGroup" class="input select-sm" aria-label="Filter profile picture group">
+                <option value="all">All groups</option>
+              </select>
+            </div>
+            <div class="toolbar-right">
+              <span class="toolbar-hint">Assign to all moods or pick Happy / Okay / Angry individually</span>
+            </div>
+          </div>
+          <div id="passportPfpGrid" class="passport-pfp-grid"></div>
+        </div>
+
+        <!-- Custom Image to BMX Creator -->
+        <div id="passportCreatorPanel" hidden>
+          <div class="passport-creator-head">
+            <div class="segmented" role="tablist" aria-label="Custom passport asset type">
+              <button id="passportCreateBgBtn" class="seg-btn active" type="button">Passport Background (128×64)</button>
+              <button id="passportCreatePfpBtn" class="seg-btn" type="button">Profile Picture (46×49)</button>
+            </div>
+            <span id="passportCreatorDimTag" class="tag">128×64 px • Background (.bmx)</span>
+          </div>
+
+          <div id="passportDropZone" class="drop-zone gif-drop-zone">
+            <div class="drop-title">Drop any image here (PNG, JPG, WebP, GIF)</div>
+            <p class="drop-sub">
+              Automatically resized, enhanced, dithered to 1-bit monochrome, and encoded into a Flipper Zero <code>.bmx</code> icon ready to apply, download, or install over USB.
+            </p>
+            <button id="btnPassportBrowse" class="btn btn-primary" type="button">Choose image file...</button>
+            <input id="passportFileInput" type="file" accept="image/*" hidden />
+          </div>
+
+          <div id="passportCreatorWorkspace" class="gif-studio-grid" hidden>
+            <div class="gif-preview-col">
+              <div class="oled-stage passport-creator-stage">
+                <canvas id="passportCreatorPreviewCanvas" width="128" height="64"></canvas>
+                <div class="oled-stage-bar">
+                  <span id="passportCreatorMeta" class="mono">Ready</span>
+                </div>
+              </div>
+
+              <div class="gif-action-card">
+                <div id="passportCreatorTargetWrap" class="form-field" hidden>
+                  <label for="passportCreatorTarget">Assign profile picture to mood(s)</label>
+                  <select id="passportCreatorTarget" class="input">
+                    <option value="all" selected>All 3 moods (Happy + Okay + Angry)</option>
+                    <option value="happy">Happy only (passport_happy_46x49.bmx)</option>
+                    <option value="okay">Okay only (passport_okay_46x49.bmx)</option>
+                    <option value="bad">Angry only (passport_bad_46x49.bmx)</option>
+                  </select>
+                </div>
+
+                <div class="gif-action-buttons">
+                  <button id="btnPassportCreatorApply" class="btn btn-primary" type="button" disabled>Use in Passport</button>
+                  <button id="btnPassportCreatorInstall" class="btn" type="button" disabled>Install .bmx to Flipper</button>
+                  <button id="btnPassportCreatorDownload" class="btn" type="button" disabled>Download .bmx</button>
+                  <button id="btnPassportChangeImg" class="btn btn-ghost" type="button">Change image</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="gif-controls-col form-stack">
+              <div class="gif-controls-header">
+                <h2 class="gif-controls-title">Conversion Settings</h2>
+                <button id="btnPassportReset" class="btn btn-sm btn-ghost" type="button">Reset defaults</button>
+              </div>
+
+              <div class="form-two">
+                <div class="form-field">
+                  <label for="passportResizeMode">Resize mode</label>
+                  <select id="passportResizeMode" class="input">
+                    <option value="cover" selected>Fill (Crop to fit)</option>
+                    <option value="contain">Fit (Keep aspect)</option>
+                    <option value="stretch">Stretch</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="passportDitherSelect">Dithering</label>
+                  <select id="passportDitherSelect" class="input">
+                    <option value="floyd-steinberg" selected>Floyd-Steinberg</option>
+                    <option value="atkinson">Atkinson (Crisp OLED)</option>
+                    <option value="threshold">Threshold (No dither)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="passportContrastInput">Contrast: <strong id="passportContrastVal">1.40×</strong></label>
+                <input id="passportContrastInput" type="range" min="0.5" max="3.0" step="0.05" value="1.4" />
+              </div>
+
+              <div class="form-field">
+                <label for="passportBrightnessInput">Brightness: <strong id="passportBrightnessVal">1.05×</strong></label>
+                <input id="passportBrightnessInput" type="range" min="0.4" max="2.0" step="0.05" value="1.05" />
+              </div>
+
+              <div class="form-field">
+                <label for="passportSharpnessInput">Sharpness: <strong id="passportSharpnessVal">1.50×</strong></label>
+                <input id="passportSharpnessInput" type="range" min="0" max="3.0" step="0.1" value="1.5" />
+              </div>
+
+              <div class="form-switch-row">
+                <div>
+                  <div class="form-label-strong">Invert colors</div>
+                  <div class="form-help">Swap black and orange pixels (helpful for dark backgrounds).</div>
+                </div>
+                <label class="switch">
+                  <input id="passportInvertInput" type="checkbox" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -533,14 +754,14 @@
           </div>
 
           <div class="form-field">
-            <label for="detailWeight">Weight: <strong id="detailWeightVal">8</strong> / 14</label>
-            <input id="detailWeight" type="range" min="0" max="14" value="8" />
+            <label for="detailWeight">Weight: <strong id="detailWeightVal">8</strong> / 255</label>
+            <input id="detailWeight" type="range" min="0" max="255" value="8" />
           </div>
 
           <div class="form-field">
             <label for="detailDuration">Cycle duration in <code>meta.txt</code> (seconds before switching)</label>
             <div class="duration-row">
-              <input id="detailDuration" class="input" type="number" min="1" max="86400" value="3600" />
+              <input id="detailDuration" class="input" type="number" min="1" max="65535" value="3600" />
               <div class="duration-presets">
                 <button type="button" class="btn btn-sm js-dur-preset" data-sec="5">5s</button>
                 <button type="button" class="btn btn-sm js-dur-preset" data-sec="10">10s</button>
@@ -581,7 +802,7 @@
         <div class="footer-right">
           <button id="btnDetailDelete" class="btn btn-danger" type="button">Delete from SD</button>
           <button id="btnDetailPermanent" class="btn" type="button" title="Disable all other animations in this folder so this one stays permanently">Set permanent</button>
-          <button id="btnDetailSetNow" class="btn btn-primary" type="button" title="Set as sole active animation, save manifest.txt, and reboot Flipper Zero immediately">Set now</button>
+          <button id="btnDetailSetNow" class="btn btn-primary" type="button" title="Show this animation on Flipper Zero right now without disabling your other active animations">Set now</button>
         </div>
         <div class="footer-right">
           <button class="btn btn-ghost" type="button" data-close="detailModal">Cancel</button>

@@ -1,5 +1,7 @@
-import { decodeBm } from "../codec/bmCodec.js";
+import { decodeBm, imageBlobToBm } from "../codec/bmCodec.js";
 import { parseMetaTxt } from "../codec/manifest.js";
+import { fetchStoreItemFile } from "../codec/zipReader.js";
+import { bytesToString } from "../protocol/protobuf.js";
 import { escapeHtml, formatBytes } from "../utils/format.js";
 import { drawBitmapToCanvas } from "./oledCanvas.js";
 
@@ -207,19 +209,25 @@ export class AnimationStoreController {
     }
     if (!this._isItemActiveOnScreen(item)) return;
 
-    const [metaRes, frameRes] = await Promise.all([
-      fetch(`${item.rawBase}/meta.txt`),
-      fetch(`${item.rawBase}/frame_0.bm`),
+    const isPng = item.files?.includes("frame_0.png") && !item.files?.includes("frame_0.bm");
+    const firstFrameFile = isPng ? "frame_0.png" : "frame_0.bm";
+    const [metaBytes, raw0] = await Promise.all([
+      fetchStoreItemFile(item, "meta.txt"),
+      fetchStoreItemFile(item, firstFrameFile),
     ]);
-    if (!frameRes.ok) return;
+    if (!raw0) return;
 
-    const meta = metaRes.ok
-      ? parseMetaTxt(await metaRes.text())
+    const meta = metaBytes
+      ? parseMetaTxt(bytesToString(metaBytes))
       : { width: 128, height: 64, frameRate: 4, framesOrder: [0] };
 
-    const bm0 = new Uint8Array(await frameRes.arrayBuffer());
     const bitmaps = new Map();
-    bitmaps.set(0, decodeBm(bm0, meta.width, meta.height));
+    if (isPng) {
+      const conv = await imageBlobToBm(new Blob([raw0], { type: "image/png" }), meta.width, meta.height);
+      bitmaps.set(0, decodeBm(conv.bm, meta.width, meta.height));
+    } else {
+      bitmaps.set(0, decodeBm(raw0, meta.width, meta.height));
+    }
 
     const uniqueCount = new Set(meta.framesOrder).size;
     const bundle = {
@@ -281,6 +289,7 @@ export class AnimationStoreController {
     }
     if (bundle.complete) return;
 
+    const isPng = item.files?.includes("frame_0.png") && !item.files?.includes("frame_0.bm");
     const missing = [...new Set(bundle.framesOrder)].filter((idx) => !bundle.bitmaps.has(idx));
     for (let i = 0; i < missing.length; i += 8) {
       if (!this._isItemActiveOnScreen(item)) return;
@@ -288,10 +297,14 @@ export class AnimationStoreController {
       await Promise.all(
         batch.map(async (idx) => {
           try {
-            const res = await fetch(`${item.rawBase}/frame_${idx}.bm`);
-            if (!res.ok) return;
-            const raw = new Uint8Array(await res.arrayBuffer());
-            bundle.bitmaps.set(idx, decodeBm(raw, bundle.width, bundle.height));
+            const raw = await fetchStoreItemFile(item, isPng ? `frame_${idx}.png` : `frame_${idx}.bm`);
+            if (!raw) return;
+            if (isPng) {
+              const conv = await imageBlobToBm(new Blob([raw], { type: "image/png" }), bundle.width, bundle.height);
+              bundle.bitmaps.set(idx, decodeBm(conv.bm, bundle.width, bundle.height));
+            } else {
+              bundle.bitmaps.set(idx, decodeBm(raw, bundle.width, bundle.height));
+            }
           } catch {}
         })
       );
@@ -384,6 +397,10 @@ export class AnimationStoreController {
     }
     // Note: default "category" sort is already pre-sorted in store-catalog.json
     return list;
+  }
+
+  refreshSelectionUI() {
+    this._updateStoreSelectionUI();
   }
 
   _updateStoreSelectionUI() {
@@ -515,6 +532,12 @@ export class AnimationStoreController {
     this._sentinelObserver.disconnect();
     this._sentinelEl = null;
     this._visibleIds.clear();
+    for (const queued of this._previewQueue) {
+      this._inflightPreview.delete(this._cacheKey(queued));
+    }
+    for (const queued of this._fullQueue) {
+      this._inflightFull.delete(this._cacheKey(queued));
+    }
     this._previewQueue.length = 0;
     this._fullQueue.length = 0;
 

@@ -1,5 +1,15 @@
-import { decodeBm, inspectBm, sanitizeBmForFlipper } from "./codec/bmCodec.js";
-import { buildManifestTxt, isSystemAnimation, parseManifestTxt, parseMetaTxt, updateMetaDuration } from "./codec/manifest.js";
+import { decodeBm, imageBlobToBm, inspectBm, sanitizeBmForFlipper } from "./codec/bmCodec.js";
+import {
+  boostWeightsForInternalSuppression,
+  buildManifestTxt,
+  isSystemAnimation,
+  MAX_ANIMATION_DURATION,
+  MAX_ANIMATION_WEIGHT,
+  parseManifestTxt,
+  parseMetaTxt,
+  updateMetaDuration,
+} from "./codec/manifest.js";
+import { fetchStoreItemFile } from "./codec/zipReader.js";
 import { bytesToString, stringToBytes } from "./protocol/protobuf.js";
 import { FlipperRpcClient, isWebSerialSupported } from "./protocol/flipperRpc.js";
 import { createStore, snapshotAnimations } from "./state/store.js";
@@ -14,11 +24,15 @@ import {
 import { drawBitmapToCanvas, OledAnimator } from "./ui/oledCanvas.js";
 import { AnimationStoreController } from "./ui/animationStore.js";
 import { GifStudioController } from "./ui/gifStudio.js";
+import { PassportStudioController } from "./ui/passportStudio.js";
 import { ToastManager } from "./ui/toast.js";
 import { escapeHtml, formatBytes } from "./utils/format.js";
 
 const $ = (id) => document.getElementById(id);
 const ALL_ROOTS = "__ALL__";
+const PENDING_RESTORE_KEY = "flipper-anims-pending-manifest-restore";
+const PENDING_RESTORE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+let settingNow = false;
 
 const ui = {
   navMyFlipper: $("navMyFlipper"),
@@ -27,6 +41,7 @@ const ui = {
   navAddAnims: $("navAddAnims"),
   navGifToAnim: $("navGifToAnim"),
   navCreateGif: $("navCreateGif"),
+  navPassport: $("navPassport"),
   deviceBar: $("deviceBar"),
   deviceName: $("deviceName"),
   deviceSub: $("deviceSub"),
@@ -183,6 +198,57 @@ const ui = {
   gifSharpnessVal: $("gifSharpnessVal"),
   gifInvertInput: $("gifInvertInput"),
 
+  passportView: $("passportView"),
+  passportFwNote: $("passportFwNote"),
+  btnOpenPassportCreator: $("btnOpenPassportCreator"),
+  passportCompositeCanvas: $("passportCompositeCanvas"),
+  passportMoodBtns: document.querySelectorAll(".js-passport-mood"),
+  passportSlotList: $("passportSlotList"),
+  passportPackSelect: $("passportPackSelect"),
+  passportNewPackWrap: $("passportNewPackWrap"),
+  passportNewPackInput: $("passportNewPackInput"),
+  btnPassportInstall: $("btnPassportInstall"),
+  btnPassportDownloadZip: $("btnPassportDownloadZip"),
+  passportTabBg: $("passportTabBg"),
+  passportTabPfp: $("passportTabPfp"),
+  passportTabCreate: $("passportTabCreate"),
+  passportBgCount: $("passportBgCount"),
+  passportPfpCount: $("passportPfpCount"),
+  passportLoading: $("passportLoading"),
+  passportBgPanel: $("passportBgPanel"),
+  passportBgSearch: $("passportBgSearch"),
+  passportBgGrid: $("passportBgGrid"),
+  passportPfpPanel: $("passportPfpPanel"),
+  passportPfpSearch: $("passportPfpSearch"),
+  passportPfpGroup: $("passportPfpGroup"),
+  passportPfpGrid: $("passportPfpGrid"),
+  passportCreatorPanel: $("passportCreatorPanel"),
+  passportCreateBgBtn: $("passportCreateBgBtn"),
+  passportCreatePfpBtn: $("passportCreatePfpBtn"),
+  passportCreatorDimTag: $("passportCreatorDimTag"),
+  passportDropZone: $("passportDropZone"),
+  btnPassportBrowse: $("btnPassportBrowse"),
+  passportFileInput: $("passportFileInput"),
+  passportCreatorWorkspace: $("passportCreatorWorkspace"),
+  passportCreatorPreviewCanvas: $("passportCreatorPreviewCanvas"),
+  passportCreatorMeta: $("passportCreatorMeta"),
+  passportCreatorTargetWrap: $("passportCreatorTargetWrap"),
+  passportCreatorTarget: $("passportCreatorTarget"),
+  btnPassportCreatorApply: $("btnPassportCreatorApply"),
+  btnPassportCreatorInstall: $("btnPassportCreatorInstall"),
+  btnPassportCreatorDownload: $("btnPassportCreatorDownload"),
+  btnPassportChangeImg: $("btnPassportChangeImg"),
+  btnPassportReset: $("btnPassportReset"),
+  passportResizeMode: $("passportResizeMode"),
+  passportDitherSelect: $("passportDitherSelect"),
+  passportContrastInput: $("passportContrastInput"),
+  passportContrastVal: $("passportContrastVal"),
+  passportBrightnessInput: $("passportBrightnessInput"),
+  passportBrightnessVal: $("passportBrightnessVal"),
+  passportSharpnessInput: $("passportSharpnessInput"),
+  passportSharpnessVal: $("passportSharpnessVal"),
+  passportInvertInput: $("passportInvertInput"),
+
   toastContainer: $("toastContainer"),
 };
 
@@ -219,6 +285,18 @@ function shortRootLabel(root) {
 
 function getUploadTargetRoot() {
   return store.currentRoot === ALL_ROOTS ? "/ext/dolphin" : store.currentRoot;
+}
+
+function getDefaultWeightForRoot(root) {
+  const active = store.animations.filter((a) => a.root === root && a.active && Number(a.weight) > 0);
+  if (active.length === 0) return MAX_ANIMATION_WEIGHT;
+  const avg = Math.round(active.reduce((sum, a) => sum + Number(a.weight), 0) / active.length);
+  return Math.max(1, Math.min(MAX_ANIMATION_WEIGHT, avg));
+}
+
+function hasInternalTvAnimation() {
+  const fw = (store.device.firmwareFork || "").toLowerCase();
+  return !fw.includes("momentum") && !fw.includes("xtreme");
 }
 
 function captureRootSnapshots(animations) {
@@ -313,6 +391,36 @@ function updateInfoBanner() {
   } else if (isUnleashed && store.currentRoot !== "/ext/dolphin") {
     ui.infoBanner.hidden = false;
     ui.infoBanner.innerHTML = `Browsing <code>${escapeHtml(store.currentRoot)}</code>. Note: Unleashed firmware loads desktop animations from <code>/ext/dolphin</code>.`;
+  } else if (store.connected && hasInternalTvAnimation()) {
+    const active = store.animations.filter((a) => a.active && Number(a.weight) > 0);
+    const totalWeight = active.reduce((sum, a) => sum + Number(a.weight), 0);
+    if (active.length > 0 && totalWeight < 200) {
+      const maxW = Math.max(...active.map((a) => Number(a.weight)));
+      const scale = MAX_ANIMATION_WEIGHT / maxW;
+      const boostedTotal = active.reduce(
+        (sum, a) => sum + Math.max(1, Math.min(MAX_ANIMATION_WEIGHT, Math.round(Number(a.weight) * scale))),
+        0
+      );
+      const currPct = ((3 / (totalWeight + 3)) * 100).toFixed(1);
+      const nextPct = ((3 / (boostedTotal + 3)) * 100).toFixed(2);
+      ui.infoBanner.hidden = false;
+      ui.infoBanner.innerHTML = `
+        <span>
+          <strong>Stock TV dolphin (<code>L1_Tv_128x47</code>, 1h duration)</strong> is built into ${escapeHtml(store.device.firmwareFork || "Official")} firmware flash with weight 3 (~<strong>${currPct}%</strong> chance each cycle). Boost weights to 255 to cut it to ~<strong>${nextPct}%</strong>.
+        </span>
+        <button type="button" class="btn btn-sm btn-primary js-boost-weights">Boost weights</button>
+      `;
+      ui.infoBanner.querySelector(".js-boost-weights")?.addEventListener("click", () => {
+        const changed = boostWeightsForInternalSuppression(store.animations);
+        if (changed > 0) {
+          updateInfoBanner();
+          renderGrid();
+          toast.show(`Boosted ${changed} active animation weight(s) toward 255. Click Save & Reboot to apply.`, "success", 5000);
+        }
+      });
+    } else {
+      ui.infoBanner.hidden = true;
+    }
   } else {
     ui.infoBanner.hidden = true;
   }
@@ -383,6 +491,7 @@ function setActiveView(view) {
   ui.navAddAnims.classList.toggle("active", view === "add");
   ui.navGifToAnim.classList.toggle("active", view === "gif");
   ui.navCreateGif.classList.toggle("active", view === "create_gif");
+  ui.navPassport.classList.toggle("active", view === "passport");
 
   ui.heroConnect.hidden = true;
   ui.workspace.hidden = true;
@@ -390,6 +499,7 @@ function setActiveView(view) {
   ui.addAnimsView.hidden = true;
   ui.gifStudioView.hidden = true;
   ui.createGifView.hidden = true;
+  ui.passportView.hidden = true;
   ui.storeSelectionBar.hidden = true;
   ui.selectionBar.hidden = true;
 
@@ -397,6 +507,7 @@ function setActiveView(view) {
     ui.storeView.hidden = false;
     animationStore.ensureLoaded();
     animationStore.refreshInstalledBadges();
+    animationStore.refreshSelectionUI();
   } else if (view === "add") {
     ui.addAnimsView.hidden = false;
     ui.addTargetRoot.textContent = getUploadTargetRoot();
@@ -408,6 +519,10 @@ function setActiveView(view) {
     gifStudio.refreshConnectionState();
   } else if (view === "create_gif") {
     ui.createGifView.hidden = false;
+  } else if (view === "passport") {
+    ui.passportView.hidden = false;
+    passportStudio.ensureLoaded();
+    passportStudio.refreshConnectionState();
   } else {
     ui.heroConnect.hidden = store.connected;
     ui.workspace.hidden = !store.connected;
@@ -433,10 +548,13 @@ function renderConnectionUI(errorMsg = "") {
     ui.btnSave.disabled = false;
     updateRebootState();
     gifStudio.refreshConnectionState();
+    passportStudio.refreshConnectionState();
     updateImportButton();
     ui.addTargetRoot.textContent = getUploadTargetRoot();
   } else {
     store.needsReboot = false;
+    store.assetPacks = [];
+    passportStudio.refreshAssetPacks([]);
     ui.deviceBar.classList.add(errorMsg ? "error" : "disconnected");
     ui.deviceName.textContent = store.connecting ? "Connecting..." : (errorMsg ? "USB error" : "Disconnected");
     ui.deviceSub.textContent = errorMsg || "No USB device";
@@ -454,6 +572,7 @@ function renderConnectionUI(errorMsg = "") {
     ui.selectionBar.hidden = true;
     updateRebootState();
     gifStudio.refreshConnectionState();
+    passportStudio.refreshConnectionState();
     updateImportButton();
   }
 }
@@ -472,9 +591,10 @@ async function connectFlipper(port = null, silent = false) {
 
   try {
     const info = await rpc.connect(port);
-    const [sd, roots] = await Promise.all([
+    const [sd, roots, assetPacks] = await Promise.all([
       rpc.storageInfo("/ext").catch(() => ({ totalSpace: 0, freeSpace: 0 })),
       rpc.discoverAnimationRoots(),
+      rpc.discoverAssetPackNames(),
     ]);
 
     store.connected = true;
@@ -486,13 +606,25 @@ async function connectFlipper(port = null, silent = false) {
       sdFree: sd.freeSpace,
     };
     store.roots = roots;
+    store.assetPacks = assetPacks;
+    passportStudio.refreshAssetPacks(assetPacks);
     if (store.currentRoot !== ALL_ROOTS && !roots.some((r) => r.path === store.currentRoot)) {
       store.currentRoot = roots[0]?.path || "/ext/dolphin";
     }
 
+    const restoredAnimName = await restorePendingManifestIfNeeded(store.device.name, roots);
+
     populateRootsSelect();
     renderConnectionUI();
-    toast.show(`Connected to ${store.device.name}`, "success");
+    if (restoredAnimName) {
+      toast.show(
+        `"${restoredAnimName}" is now playing on Flipper! All other active animations remain active.`,
+        "success",
+        5000
+      );
+    } else {
+      toast.show(`Connected to ${store.device.name}`, "success");
+    }
     await loadAnimations(store.currentRoot);
   } catch (err) {
     store.connected = false;
@@ -970,7 +1102,7 @@ function renderGrid() {
             <span class="tag js-size-tag">${anim.width}×${anim.height}</span>
           </div>
           <div class="card-actions">
-            <button class="icon-btn js-set-now" type="button" title="Set immediately (Save &amp; Reboot Flipper)" ${!anim.hasMeta ? "disabled" : ""}>
+            <button class="icon-btn js-set-now" type="button" title="Show on Flipper now (keeps other animations active)" ${!anim.hasMeta ? "disabled" : ""}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
               </svg>
@@ -999,8 +1131,8 @@ function renderGrid() {
         </div>
         <div class="weight-row">
           <span>Weight</span>
-          <input type="range" min="0" max="14" value="${anim.weight}" class="js-weight" />
-          <span class="tag js-weight-val" style="min-width:24px;text-align:center;">${anim.weight}</span>
+          <input type="range" min="0" max="${MAX_ANIMATION_WEIGHT}" value="${Math.min(MAX_ANIMATION_WEIGHT, anim.weight)}" class="js-weight" />
+          <span class="tag js-weight-val" style="min-width:32px;text-align:center;">${anim.weight}</span>
         </div>
       </div>
     `;
@@ -1060,6 +1192,7 @@ function renderGrid() {
       card.classList.toggle("is-inactive", !anim.active);
       card.querySelector(".js-lvl-tag")?.classList.toggle("tag-active", anim.active);
       updateCounters();
+      updateInfoBanner();
       updateSaveState();
     });
 
@@ -1070,11 +1203,15 @@ function renderGrid() {
       anim.weight = Number(weightSlider.value);
       weightVal.textContent = String(anim.weight);
       clearTimeout(weightTimer);
-      weightTimer = setTimeout(updateSaveState, 80);
+      weightTimer = setTimeout(() => {
+        updateSaveState();
+        updateInfoBanner();
+      }, 80);
     });
     weightSlider.addEventListener("change", () => {
       clearTimeout(weightTimer);
       updateSaveState();
+      updateInfoBanner();
     });
 
     if (anim.bmIssue) {
@@ -1175,6 +1312,15 @@ async function repairAllBrokenAnimations(triggerBtn = null) {
   updateInfoBanner();
 }
 
+async function writeRootManifest(root, list) {
+  const hasActive = list.some((a) => a.active);
+  if (!hasActive && root !== "/ext/dolphin") {
+    await rpc.deletePath(`${root}/manifest.txt`, false);
+    return;
+  }
+  await rpc.writeFile(`${root}/manifest.txt`, stringToBytes(buildManifestTxt(list)));
+}
+
 async function saveManifest() {
   if (!rpc.isConnected) return false;
   const activeAnims = store.animations.filter((a) => a.active);
@@ -1210,12 +1356,13 @@ async function saveManifest() {
       if (store.currentRoot === ALL_ROOTS && store.savedRootSnapshots.get(r) === snap) {
         continue;
       }
-      await rpc.writeFile(`${r}/manifest.txt`, stringToBytes(buildManifestTxt(list)));
+      await writeRootManifest(r, list);
       writtenRoots++;
     }
 
     store.savedSnapshot = snapshotAnimations(store.animations);
     store.savedRootSnapshots = captureRootSnapshots(store.animations);
+    writePendingManifestRestore(null);
     if (writtenRoots > 0) {
       store.needsReboot = true;
     }
@@ -1302,7 +1449,7 @@ async function confirmDelete() {
       store.animations = store.animations.filter((a) => !deletedIds.has(a.id));
       for (const r of touchedActiveRoots) {
         const listForRoot = store.animations.filter((a) => a.root === r);
-        await rpc.writeFile(`${r}/manifest.txt`, stringToBytes(buildManifestTxt(listForRoot)));
+        await writeRootManifest(r, listForRoot);
       }
       store.savedSnapshot = snapshotAnimations(store.animations);
       store.savedRootSnapshots = captureRootSnapshots(store.animations);
@@ -1337,12 +1484,24 @@ async function rebootFlipper() {
       await saveManifest();
     }
   }
+  const pending = readPendingManifestRestore();
+  if (pending) {
+    writePendingManifestRestore({ ...pending, rebootedAt: Date.now() });
+  }
   try {
     store.needsReboot = false;
     updateRebootState();
     await rpc.reboot(0);
-    toast.show("Rebooting Flipper Zero... will auto-reconnect once ready.", "info", 5000);
+    toast.show(
+      pending
+        ? `Rebooting to show "${pending.targetName}"... Keep USB connected a few seconds to restore your active animations.`
+        : "Rebooting Flipper Zero... will auto-reconnect once ready.",
+      "info",
+      5500
+    );
   } catch (err) {
+    store.needsReboot = true;
+    updateRebootState();
     toast.show(`Reboot failed: ${err.message}`, "error");
   }
 }
@@ -1362,41 +1521,182 @@ function applySoleAnimation(id) {
   target.maxLevel = 30;
   target.minButthurt = 0;
   target.maxButthurt = 14;
-  target.weight = 14;
+  target.weight = MAX_ANIMATION_WEIGHT;
   return target;
 }
 
-function pinAsPermanent(id) {
+async function pinAsPermanent(id) {
   const target = applySoleAnimation(id);
   if (!target) return;
 
+  updateInfoBanner();
   renderGrid();
+
+  let durUpdated = false;
+  if (rpc.isConnected && target.hasMeta && target.duration !== MAX_ANIMATION_DURATION) {
+    try {
+      await writeAnimDuration(target, MAX_ANIMATION_DURATION);
+      durUpdated = true;
+      store.needsReboot = true;
+    } catch (err) {
+      console.warn("Could not maximize duration for permanent animation:", err);
+    }
+  }
+
+  updateSaveState();
   toast.show(
-    `"${target.name}" set as permanent in ${target.rootLabel}. Click Save & Reboot to apply.`,
+    durUpdated
+      ? `"${target.name}" set as permanent (weight 255, duration ~18h). Click Save & Reboot to apply.`
+      : `"${target.name}" set as permanent in ${target.rootLabel} (weight 255). Click Save & Reboot to apply.`,
     "success",
-    4500
+    5000
   );
 }
 
+function readPendingManifestRestore() {
+  try {
+    const raw = localStorage.getItem(PENDING_RESTORE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.root || typeof parsed.manifestText !== "string") {
+      localStorage.removeItem(PENDING_RESTORE_KEY);
+      return null;
+    }
+    if (Date.now() - (parsed.createdAt || 0) > PENDING_RESTORE_MAX_AGE_MS) {
+      localStorage.removeItem(PENDING_RESTORE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingManifestRestore(data) {
+  try {
+    if (!data) localStorage.removeItem(PENDING_RESTORE_KEY);
+    else localStorage.setItem(PENDING_RESTORE_KEY, JSON.stringify(data));
+  } catch {}
+}
+
+async function restorePendingManifestIfNeeded(deviceName, roots) {
+  const pending = readPendingManifestRestore();
+  if (!pending) return null;
+  if (pending.deviceName && deviceName && pending.deviceName !== deviceName) {
+    return null;
+  }
+  if (!roots.some((r) => r.path === pending.root)) {
+    writePendingManifestRestore(null);
+    return null;
+  }
+
+  // Ensure Flipper Desktop has finished loading the boot-pinned animation before restoring manifest.txt
+  const refTime = pending.rebootedAt || pending.createdAt || 0;
+  const elapsed = Date.now() - refTime;
+  if (elapsed < 4000) {
+    await new Promise((r) => setTimeout(r, Math.min(600, 4000 - elapsed)));
+  }
+
+  try {
+    await rpc.writeFile(`${pending.root}/manifest.txt`, stringToBytes(pending.manifestText));
+    writePendingManifestRestore(null);
+    return pending.targetName || "Animation";
+  } catch (err) {
+    console.warn("Failed to restore full manifest after Set now:", err);
+    toast.show(`Could not restore active animations list: ${err.message}`, "warn", 5000);
+    return null;
+  }
+}
+
 async function setAnimationImmediately(id) {
+  if (settingNow) return;
   if (!rpc.isConnected) {
     toast.show("Connect your Flipper Zero first.", "warn");
     return;
   }
-  const target = applySoleAnimation(id);
-  if (!target) return;
+  const target = store.animations.find((a) => a.id === id);
+  if (!target || !target.hasMeta) return;
 
-  renderGrid();
-  const saved = await saveManifest();
-  if (!saved) return;
-
+  settingNow = true;
   try {
-    store.needsReboot = false;
+    if (target.bmIssue?.severity === "crash") {
+      if (confirm(`"${target.name}" contains oversized .bm frames (>1028 B) that will crash Flipper Zero (furi_check failed). Auto-repair before launching?`)) {
+        await repairAnimation(target);
+      }
+    }
+
+    // Keep all other active animations untouched; only ensure the chosen animation is enabled
+    target.active = true;
+    if (Number(target.weight) <= 0) target.weight = getDefaultWeightForRoot(target.root);
+
+    const rootAnims = store.animations.filter((a) => a.root === target.root);
+    const fullManifestText = buildManifestTxt(rootAnims);
+    const bootOnlyManifestText = buildManifestTxt([
+      {
+        ...target,
+        active: true,
+        minLevel: 0,
+        maxLevel: 30,
+        minButthurt: 0,
+        maxButthurt: 14,
+        weight: MAX_ANIMATION_WEIGHT,
+      },
+    ]);
+    const needsRestore = fullManifestText !== bootOnlyManifestText;
+
+    // Persist any unsaved changes in other folders first so nothing is lost on reboot
+    if (store.currentRoot === ALL_ROOTS) {
+      const otherRoots = new Map();
+      for (const a of store.animations) {
+        if (a.root === target.root) continue;
+        if (!otherRoots.has(a.root)) otherRoots.set(a.root, []);
+        otherRoots.get(a.root).push(a);
+      }
+      for (const [r, list] of otherRoots.entries()) {
+        const snap = snapshotAnimations(list);
+        if (store.savedRootSnapshots.get(r) !== snap) {
+          await writeRootManifest(r, list);
+        }
+      }
+    }
+
+    // Stage restore of the full active manifest BEFORE temporarily pinning for boot
+    if (needsRestore) {
+      writePendingManifestRestore({
+        deviceName: store.device?.name || "",
+        root: target.root,
+        targetName: target.name,
+        manifestText: fullManifestText,
+        createdAt: Date.now(),
+      });
+    } else {
+      writePendingManifestRestore(null);
+    }
+
+    try {
+      await rpc.writeFile(`${target.root}/manifest.txt`, stringToBytes(bootOnlyManifestText));
+    } catch (err) {
+      writePendingManifestRestore(null);
+      toast.show(`Failed to launch "${target.name}": ${err.message}`, "error", 5000);
+      return;
+    }
+
+    store.savedSnapshot = snapshotAnimations(store.animations);
+    store.savedRootSnapshots = captureRootSnapshots(store.animations);
+    store.needsReboot = true;
+    updateSaveState();
     updateRebootState();
-    await rpc.reboot(0);
-    toast.show(`"${target.name}" set! Rebooting Flipper Zero...`, "success", 5000);
-  } catch (err) {
-    toast.show(`Saved manifest, but reboot failed: ${err.message}`, "error", 5000);
+    renderGrid();
+
+    toast.show(
+      needsRestore
+        ? `"${target.name}" staged to play now (other animations stay active). Click "Reboot to apply changes".`
+        : `"${target.name}" ready! Click "Reboot to apply changes".`,
+      "success",
+      5500
+    );
+  } finally {
+    settingNow = false;
   }
 }
 
@@ -1425,7 +1725,7 @@ async function writeAnimDuration(anim, seconds) {
 
 async function applyCycleDurationToActive(seconds) {
   if (!rpc.isConnected) return;
-  const sec = Math.max(1, Math.min(86400, Math.round(Number(seconds) || 0)));
+  const sec = Math.max(1, Math.min(MAX_ANIMATION_DURATION, Math.round(Number(seconds) || 0)));
   if (!Number.isFinite(sec) || sec <= 0) return;
 
   const hasSelection = store.selectedIds.size > 0;
@@ -1715,7 +2015,7 @@ async function uploadSelectedPackages() {
             maxButthurt: 14,
             minLevel: 0,
             maxLevel: 30,
-            weight: 8,
+            weight: getDefaultWeightForRoot(targetRoot),
             width: pkg.meta.width,
             height: pkg.meta.height,
             frameRate: pkg.meta.frameRate,
@@ -1784,9 +2084,9 @@ async function installStoreItems(items, onProgress) {
         const batch = item.files.slice(j, j + 6);
         const results = await Promise.all(
           batch.map(async (fn) => {
-            const res = await fetch(`${item.rawBase}/${fn}`);
-            if (!res.ok) throw new Error(`HTTP ${res.status} on ${fn}`);
-            return { filename: fn, bytes: new Uint8Array(await res.arrayBuffer()) };
+            const bytes = await fetchStoreItemFile(item, fn);
+            if (!bytes) throw new Error(`Failed to fetch ${fn}`);
+            return { filename: fn, bytes };
           })
         );
         downloaded.push(...results);
@@ -1801,14 +2101,21 @@ async function installStoreItems(items, onProgress) {
       await rpc.mkdir(dirPath);
       const bitmaps = new Map();
       for (const f of downloaded) {
+        let outName = f.filename;
         let bytesToWrite = f.bytes;
         if (f.filename.endsWith(".bm")) {
           const { bytes } = sanitizeBmForFlipper(f.bytes, meta.width, meta.height);
           bytesToWrite = bytes;
           const m = f.filename.match(/^frame_(\d+)\.bm$/);
           if (m) bitmaps.set(Number(m[1]), decodeBm(bytesToWrite, meta.width, meta.height));
+        } else if (/^frame_(\d+)\.png$/i.test(f.filename)) {
+          const conv = await imageBlobToBm(new Blob([f.bytes], { type: "image/png" }), meta.width, meta.height);
+          bytesToWrite = conv.bm;
+          outName = f.filename.replace(/\.png$/i, ".bm");
+          const m = f.filename.match(/^frame_(\d+)\.png$/i);
+          if (m) bitmaps.set(Number(m[1]), decodeBm(bytesToWrite, meta.width, meta.height));
         }
-        await rpc.writeFile(`${dirPath}/${f.filename}`, bytesToWrite);
+        await rpc.writeFile(`${dirPath}/${outName}`, bytesToWrite);
       }
 
       await frameCache.set(cacheKey(targetRoot, item.name), {
@@ -1838,7 +2145,7 @@ async function installStoreItems(items, onProgress) {
           maxButthurt: 14,
           minLevel: 0,
           maxLevel: 30,
-          weight: 8,
+          weight: getDefaultWeightForRoot(targetRoot),
           width: meta.width,
           height: meta.height,
           frameRate: meta.frameRate,
@@ -1930,7 +2237,7 @@ async function installGifAnimation(pkg) {
       maxButthurt: 14,
       minLevel: 0,
       maxLevel: 30,
-      weight: 8,
+      weight: getDefaultWeightForRoot(targetRoot),
       width: pkg.meta.width,
       height: pkg.meta.height,
       frameRate: pkg.meta.frameRate,
@@ -1964,6 +2271,66 @@ async function installGifAnimation(pkg) {
     5000
   );
 }
+
+async function installPassportFiles({ packName, files }) {
+  if (!rpc.isConnected) return;
+  const fork = (store.device?.firmwareFork || "").trim().toLowerCase();
+  const fwLow = `${fork} ${store.device?.firmwareVersion || ""}`.toLowerCase();
+  const fwSupported =
+    fork === "rm" ||
+    fwLow.includes("momentum") ||
+    fwLow.includes("mntm") ||
+    fwLow.includes("xtreme") ||
+    fwLow.includes("roguemaster") ||
+    fwLow.includes("squach");
+  if (!fwSupported) {
+    const fwLabel = `${store.device?.firmwareFork || "Official"} ${store.device?.firmwareVersion || ""}`.trim();
+    toast.show(
+      `Blocked: ${fwLabel} does not support external .bmx Passport Asset Packs (requires Momentum, Xtreme, or RogueMaster).`,
+      "error",
+      6000
+    );
+    return;
+  }
+  const base = `/ext/asset_packs`;
+  const packDir = `${base}/${packName}`;
+  const iconsDir = `${packDir}/Icons`;
+  const passportDir = `${iconsDir}/Passport`;
+
+  await rpc.mkdir(base);
+  await rpc.mkdir(packDir);
+  await rpc.mkdir(iconsDir);
+  await rpc.mkdir(passportDir);
+
+  for (const f of files) {
+    await rpc.writeFile(`${passportDir}/${f.filename}`, f.bytes);
+  }
+
+  const packs = new Set(store.assetPacks || []);
+  packs.add(packName);
+  store.assetPacks = [...packs].sort((a, b) => a.localeCompare(b));
+  passportStudio.refreshAssetPacks(store.assetPacks);
+
+  store.needsReboot = true;
+  updateRebootState();
+  toast.show(
+    `Installed ${files.length} Passport .bmx file(s) to ${passportDir}. Select "${packName}" in Momentum → Interface → Graphics → Asset Pack & reboot.`,
+    "success",
+    6500
+  );
+}
+
+const passportStudio = new PassportStudioController({
+  elements: ui,
+  toast,
+  isConnected: () => store.connected,
+  getDeviceName: () => store.device?.name || "Flipper",
+  getFirmwareInfo: () => ({ fork: store.device?.firmwareFork || "", version: store.device?.firmwareVersion || "" }),
+  getAssetPacks: () => store.assetPacks || [],
+  onInstallPassport: installPassportFiles,
+  onRequestConnect: () => connectFlipper(null, false),
+});
+passportStudio.refreshAssetPacks([]);
 
 const gifStudio = new GifStudioController({
   elements: {
@@ -2008,6 +2375,7 @@ function wireEvents() {
   ui.navAddAnims.addEventListener("click", () => setActiveView("add"));
   ui.navGifToAnim.addEventListener("click", () => setActiveView("gif"));
   ui.navCreateGif.addEventListener("click", () => setActiveView("create_gif"));
+  ui.navPassport.addEventListener("click", () => setActiveView("passport"));
   ui.btnCopyAiPrompt.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(ui.aiGifPromptText.textContent.trim());
@@ -2095,10 +2463,10 @@ function wireEvents() {
   const applyCustomCycle = async () => {
     const raw = parseInt(ui.cycleCustomInput?.value || "", 10);
     if (!Number.isFinite(raw) || raw < 1) {
-      toast.show("Enter a valid duration in seconds (1–86400).", "warn");
+      toast.show(`Enter a valid duration in seconds (1–${MAX_ANIMATION_DURATION}).`, "warn");
       return;
     }
-    const sec = Math.max(1, Math.min(86400, raw));
+    const sec = Math.max(1, Math.min(MAX_ANIMATION_DURATION, raw));
     if (ui.cycleCustomInput) ui.cycleCustomInput.value = String(sec);
     await applyCycleDurationToActive(sec);
   };
@@ -2180,11 +2548,25 @@ function wireEvents() {
         } else {
           openDeleteModal(sys.map((a) => a.id));
         }
+      } else if (act === "boost_weights") {
+        const changed = boostWeightsForInternalSuppression(store.animations);
+        updateInfoBanner();
+        renderGrid();
+        if (changed > 0) {
+          toast.show(
+            `Maximized weights toward ${MAX_ANIMATION_WEIGHT} for ${changed} active animation(s). Click Save & Reboot to apply.`,
+            "success",
+            5000
+          );
+        } else {
+          toast.show("Active animations are already at maximum weight (255).", "info");
+        }
       } else if (act === "weight_all") {
-        const val = prompt("Set weight (0–14) for all animations:", "8");
+        const val = prompt(`Set weight (0–${MAX_ANIMATION_WEIGHT}) for all animations:`, String(MAX_ANIMATION_WEIGHT));
         if (val !== null) {
-          const n = Math.max(0, Math.min(14, parseInt(val, 10) || 0));
+          const n = Math.max(0, Math.min(MAX_ANIMATION_WEIGHT, parseInt(val, 10) || 0));
           store.animations.forEach((a) => { a.weight = n; });
+          updateInfoBanner();
           renderGrid();
           toast.show(`Weight set to ${n} for all animations`, "success");
         }
@@ -2253,7 +2635,7 @@ function wireEvents() {
       anim.minButthurt = Math.max(0, Math.min(14, parseInt(ui.detailMinButthurt.value, 10) || 0));
       anim.maxButthurt = Math.max(anim.minButthurt, Math.min(14, parseInt(ui.detailMaxButthurt.value, 10) || 14));
 
-      const newDur = Math.max(1, Math.min(86400, parseInt(ui.detailDuration.value, 10) || 3600));
+      const newDur = Math.max(1, Math.min(MAX_ANIMATION_DURATION, parseInt(ui.detailDuration.value, 10) || 3600));
       if (anim.hasMeta && newDur !== anim.duration && rpc.isConnected) {
         ui.btnDetailApply.disabled = true;
         try {
@@ -2269,6 +2651,7 @@ function wireEvents() {
       }
     }
     closeDetailModal();
+    updateInfoBanner();
     renderGrid();
   });
   ui.btnDetailDelete.addEventListener("click", () => {
@@ -2292,7 +2675,7 @@ function wireEvents() {
     a.href = url;
     a.download = "manifest.txt";
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
   // Import modal

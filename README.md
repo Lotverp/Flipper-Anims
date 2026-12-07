@@ -1,166 +1,90 @@
 # Flipper Anims
 
-A fast, browser-native **Flipper Zero** animation manager and community animation catalog powered by the **Web Serial API** and Flipper's native **Protobuf RPC** protocol.
+A free, browser-based tool to **manage, preview, create, and install Flipper Zero animations and custom Passports** directly over USB — no software to install, no account required, and everything runs locally in your browser.
 
-Runs **100% client-side** in your browser — no backend server, no installation, and no data leaves your machine.
-
-**Live Web App (GitHub Pages):** **[https://lotverp.github.io/Flipper-Anims/](https://lotverp.github.io/Flipper-Anims/)**
+**Open the Web App:** **[https://lotverp.github.io/Flipper-Anims/](https://lotverp.github.io/Flipper-Anims/)**
 
 ---
 
-## Quick Start
+## How to Get Started
 
-1. Close **qFlipper** or **qUnleashed** so the USB serial port is free.
-2. Connect your Flipper Zero to your computer via USB cable.
-3. Open **[lotverp.github.io/Flipper-Anims](https://lotverp.github.io/Flipper-Anims/)** in a Chromium-based browser (**Chrome**, **Brave**, **Chromium**, **Edge**, or **Opera**).
-4. Click **Connect USB device** and authorize your Flipper Zero (only required once — future visits reconnect automatically).
-5. Manage your animations, then click **Save manifest** and **Reboot to apply changes**.
-
----
-
-## Key Features
-
-### 1. Direct USB Serial RPC & Multi-Folder View
-- Connects directly to Flipper Zero (`VID 0x0483 / PID 0x5740`) over Web Serial with automatic hot-plug reconnection.
-- Automatically discovers `/ext/dolphin` and any `/ext/asset_packs/*/Anims` directories, displaying device name, firmware version, and free microSD space.
-- Defaults to **ALL (every folder)** so you can browse and manage animations across all directories in one unified grid, or switch to a specific folder from the dropdown.
-
-### 2. Progressive Live OLED Previews
-- Decodes raw (`0x00`) and Heatshrink LZSS compressed (`0x01`) `.bm` bitmaps natively in JavaScript and renders them on pixel-accurate `128×64` Flipper OLED canvases.
-- Two-phase priority streaming loads `frame_0.bm` first for immediate visual feedback, then streams remaining frames in the background.
-- Persists decoded frames in **IndexedDB** so repeat loads are instantaneous.
-
-### 3. Full Animation & Manifest Control
-- **Enable / Disable:** Toggle any animation in or out of `manifest.txt` with instant visual feedback.
-- **Weight (`0–14`):** Adjust the relative probability of each animation appearing in the Flipper's rotation using the inline slider.
-- **Inspector Modal:** Click any OLED preview to open a zoomed player (`Play`/`Pause`) and edit `Min/Max level (0–30)`, `Min/Max butthurt (0–14)`, `Weight`, and `Cycle duration (1–86400s)` with quick presets (`5s`–`1h`).
-- **System Animations Filter & Cleanup:** Filter stock firmware animations (`Official`, `Momentum`, `Unleashed`) via the **System** tab and remove all reinstalled stock animations from the SD card in one click (**Delete all system** or **Actions ▾ → Delete all system animations...**).
-- **Bulk Actions:** Enable/disable all visible animations, set levels `0–30` and butthurt `0–14` or a uniform weight for all animations, and preview, copy, or download `manifest.txt`.
-- **Crash-Risk Detection & Auto-Repair:** Detects oversized or corrupt `.bm` frames (`>1028 B`) that can trigger `furi_check` crashes on Flipper Zero and repairs them directly on the SD card.
-- **Smart Save & Reboot:** Unsaved changes are tracked in a floating bottom dock; after writing to the SD card, **Reboot to apply changes** appears so you can apply updates in one click.
-
-### 4. Cycle Interval, Permanent Pin & Instant Apply
-- **Cycle Interval (Seconds & Presets):** Choose quick presets (`5 sec`, `10 sec`, `15 sec`, `30 sec`, `1 min`–`1 hour`) or enter any custom value in seconds (`1–86400`) inline to update `Duration` in `meta.txt`. Applies to selected animations when a selection is active, or to all active animations otherwise.
-- **Set Permanent (Pin):** Click the pin icon on any card (or **Set permanent** in the inspector) to stage a single animation as the sole active entry in that folder across all levels (`0–30`) and butthurt states (`0–14`).
-- **Set Immediately (⚡ / Set now):** Click the lightning icon on any card (or **Set now** in the inspector) to lock that animation, save `manifest.txt`, and immediately reboot the Flipper Zero in one click.
-
-### 5. Shift+Click Multi-Select & Batch Delete
-- Select multiple animations using checkboxes, `Ctrl/Cmd+Click`, or **`Shift+Click`** for range selection.
-- Use the floating bottom selection dock to **Enable**, **Disable**, or **Delete selected** animations (including `meta.txt` / `.bm` folders on SD and `manifest.txt` cleanup) in one batch.
-- Keyboard shortcuts: `Delete` / `Backspace` to delete selected items, `Esc` to clear selection or close modals.
-
-### 6. More animations (Community Catalog)
-- Browse **733 pre-compiled `.bm` animations** indexed from 52 public GitHub repositories across 9 categories (`Cyber & Hacking`, `Gaming`, `Flipper Classics`, `Anime & Manga`, `Movies & TV`, `Cars & Synthwave`, `Retro & Pixel Art`, `Animals & Characters`, `Memes & Pop`) and sub-genres.
-- Live animated OLED previews stream directly from `raw.githubusercontent.com` and are cached in IndexedDB.
-- Install single animations in 1 click or **`Shift+Click`** multiple animations to batch-install them directly to your Flipper's SD card and `manifest.txt`.
-- Includes a **+ Submit a pack** button linked to a GitHub Issue Form so creators and community members can submit new original animation repositories.
-
-### 7. Local Folder Import & PNG Conversion
-- Click **Add animations** to drag & drop or browse local folders (individual animations or full `asset_packs` / `dolphin` trees).
-- Previews local animations before uploading and automatically converts `frame_*.png` sequences into Flipper-compatible `.bm` files in the browser.
-
-### 8. GIF to Anim Studio
-- Click **GIF to Anim** to convert any animated GIF into a Flipper-ready `128×64` 1-bit `.bm` animation directly in the browser.
-- Includes live OLED preview, resize modes, dithering algorithms, FPS, cycle duration, contrast, brightness, sharpness, and color inversion controls, plus 1-click USB install or ZIP export.
-
-### 9. Create Your Own GIF Guide
-- Click **Create your own GIF** for a built-in workflow and ready-to-copy AI prompt tailored to generating crisp `128×64` pixel-art animations ready for **GIF to Anim**.
+1. **Close qFlipper / qUnleashed** (or any other app using your Flipper's USB connection).
+2. **Plug in your Flipper Zero** with a USB cable.
+3. Open **[lotverp.github.io/Flipper-Anims](https://lotverp.github.io/Flipper-Anims/)** in **Chrome**, **Brave**, **Edge**, or **Opera** *(Firefox and Safari do not support USB Web Serial)*.
+4. Click **Connect** and select your Flipper Zero in the browser popup.
+5. Make your changes, then click **Save** and **Reboot to apply changes**.
 
 ---
 
-## Requirements & Firmware Notes
+## What You Can Do
 
-- **Supported Browsers:** Chrome, Brave, Chromium, Microsoft Edge, Opera (any browser supporting the Web Serial API). Firefox and Safari do not support Web Serial.
-- **Linux Permissions:** Ensure your user belongs to the `dialout` group (`sudo usermod -aG dialout $USER`).
-- **Firmware Compatibility:**
-  - **Unleashed / Official:** Reads desktop animations from `/ext/dolphin/`.
-  - **Momentum / Xtreme:** Supports both `/ext/dolphin/` and `/ext/asset_packs/<PackName>/Anims/`.
-- **USB RAM Note:** Heavy animations (e.g., 25–50+ frames) use significant RAM when switching while a USB RPC session is active. After saving changes and rebooting, disconnect the USB cable for normal standalone operation.
-
----
-
-## Local Development
-
-Requires **Node.js 18+** (zero external dependencies):
-
-```bash
-npm run dev
-```
-
-Open `http://127.0.0.1:8080` in your browser.  
-Unit tests are available at `http://127.0.0.1:8080/tests/unit.html`.
-
-To rebuild `data/store-catalog.json` from the upstream GitHub repositories:
-
-```bash
-npm run build:catalog
-```
+### 1. My Flipper — Manage Your Installed Animations
+See every animation on your Flipper's SD card with a live preview of how it looks on the Flipper screen.
+- **Turn animations On / Off:** Flip the switch on any card to include or exclude it from your Flipper's idle rotation.
+- **Play one animation right now (⚡ Set now):** Play a specific animation immediately after reboot while keeping all your other active animations enabled.
+- **Pin one forever (📌 Set permanent):** Disable the other animations in that folder so your favorite stays on screen.
+- **Control how often animations switch:** Use the **Cycle every...** dropdown (from `5 sec` to `1 hour`, or any custom number of seconds) to change how fast animations rotate.
+- **Adjust Weight (`0–255`):** Higher weight means an animation shows up more often. On Official/Unleashed firmware, you can click **Boost weights** (or **Actions ▾ → Maximize weights**) to minimize the built-in 1-hour TV dolphin animation.
+- **Edit details:** Click any animation screen to change its **levels (`0–30`)**, **mood/butthurt (`0–14`)**, **weight**, or **duration**, or to delete it.
+- **Select multiple animations:** Use the checkboxes or **`Shift+Click`** to enable, disable, or delete many animations at once.
+- **Clean up stock animations:** Open the **System** tab to find and remove stock firmware animations in one click.
+- **Auto-repair broken frames:** If any animation has oversized frames that could crash your Flipper, a warning banner lets you fix them automatically.
 
 ---
 
-## Automated Catalog & Community Submissions
-
-- **Source Registry:** Indexed repositories are maintained in [`data/catalog-sources.json`](data/catalog-sources.json). Only original creator repositories containing pre-compiled `.bm` + `meta.txt` SFW animations are included (no animation dumps or re-uploads).
-- **Submitting a Pack:** Click **+ Submit a pack** in **More animations** to open the [Submit Animation Pack](https://github.com/Lotverp/Flipper-Anims/issues/new?template=submit-animation-pack.yml) Issue Form, or open a Pull Request adding an entry to `data/catalog-sources.json`.
-- **Automatic Updates:** The workflow [`.github/workflows/update-catalog.yml`](.github/workflows/update-catalog.yml) rebuilds `data/store-catalog.json` automatically every week (and whenever `data/catalog-sources.json` changes on `main`), triggering [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) to publish updates to GitHub Pages.
-
----
-
-## GitHub Pages Deployment
-
-The included workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) stages only the static web assets (`index.html`, `favicon.svg`, `manifest.webmanifest`, `.nojekyll`, `css/`, `src/`, `data/`) and deploys automatically on every push to `main`:
-
-1. Push to the `main` branch of [`Lotverp/Flipper-Anims`](https://github.com/Lotverp/Flipper-Anims).
-2. Open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
-3. Access your live deployment at **[https://lotverp.github.io/Flipper-Anims/](https://lotverp.github.io/Flipper-Anims/)**.
+### 2. More animations — Browse & Install 860+ Community Animations
+Browse **860 ready-to-use animations** from community creators on GitHub (including *Cyber & Hacking*, *Gaming*, *Anime & Manga*, *Movies & TV*, *Cars & Synthwave*, *Flipper Classics*, and more — including the full `Kuronons/FZ_graphics` and `pr3s_anim_haven` collections).
+- Watch live animated previews before installing.
+- Click **Install** on any card, or **`Shift+Click`** multiple cards and click **Install selected** to send them straight to your Flipper's SD card.
 
 ---
 
-## Project Structure
+### 3. Add animations — Upload From Your Computer
+- Drag & drop any animation folder (or an entire `dolphin` / `asset_packs` folder) from your PC.
+- Works with both `.bm` animations and `.png` frame sequences (automatically converted for Flipper).
 
-```text
-Flipper-Anims/
-├── index.html                  # Main application shell
-├── favicon.svg                 # Application icon
-├── manifest.webmanifest        # Web app manifest
-├── package.json                # Node.js dev & catalog scripts
-├── css/
-│   └── styles.css              # Hardware-tool stylesheet
-├── data/
-│   ├── catalog-sources.json    # Curated list of original upstream GitHub repositories
-│   └── store-catalog.json      # Indexed community animation catalog (733 items)
-├── scripts/
-│   ├── build-catalog.mjs       # GitHub catalog indexer (Node 18+ ESM)
-│   └── dev-server.mjs          # Zero-dependency static dev server
-├── src/
-│   ├── main.js                 # App controller, progressive loader & multi-select
-│   ├── state/
-│   │   └── store.js            # Application state & manifest diffing
-│   ├── protocol/
-│   │   ├── protobuf.js         # Binary Protobuf wire codec (BigInt uint64)
-│   │   └── flipperRpc.js       # Web Serial Flipper RPC client (3-lane priority queue)
-│   ├── codec/
-│   │   ├── bmCodec.js          # Heatshrink LZSS .bm decoder & PNG → .bm encoder
-│   │   └── manifest.js         # meta.txt & manifest.txt parser/serializer
-│   ├── storage/
-│   │   └── frameCache.js       # Persistent IndexedDB frame cache
-│   ├── utils/
-│   │   └── format.js           # Shared HTML escaping & byte formatting helpers
-│   └── ui/
-│       ├── animationStore.js   # More animations catalog & 1-click installer
-│       ├── gifStudio.js        # Browser-native GIF → Flipper .bm converter
-│       ├── oledCanvas.js       # Cached-ImageData 128×64 OLED renderer & rAF loop
-│       ├── fileImport.js       # Local folder scanner & Drag & Drop importer
-│       └── toast.js            # Toast notification manager
-├── tests/
-│   └── unit.html               # Browser unit test suite
-└── .github/
-    ├── ISSUE_TEMPLATE/
-    │   └── submit-animation-pack.yml  # Community pack submission form
-    └── workflows/
-        ├── deploy.yml                 # GitHub Pages deployment workflow
-        └── update-catalog.yml         # Automated catalog rebuild workflow
-```
+---
+
+### 4. GIF to Anim — Turn Any GIF Into a Flipper Animation
+Convert any `.gif` file into a Flipper-ready `128×64` black-and-orange animation:
+- Adjust **Fit / Fill / Stretch**, **Dithering**, **FPS**, **Cycle duration**, **Contrast**, **Brightness**, **Sharpness**, and **Invert colors** with a live preview.
+- Click **Install to Flipper** to send it straight over USB, or **Download ZIP** to save it to your computer.
+
+---
+
+### 5. Create your own gif — AI Prompt Helper
+Don't have a GIF yet? Copy the built-in prompt, paste it into your favorite AI image/GIF generator with your idea (like *"a sleeping cat"* or *"a spinning skull"*), and then convert the result in **GIF to Anim**.
+
+---
+
+### 6. Passport — Customize Your Flipper Passport *(Momentum / RogueMaster / Xtreme)*
+Personalize your Flipper's **Passport Background (`128×64`)** and **Profile Pictures (`46×49`)** for *Happy*, *Okay*, and *Angry* moods:
+- **Live Preview:** See how your Background + Profile Picture look together before installing.
+- **Ready-made Gallery:** Pick from **13 Backgrounds** and **63 Profile Pictures** from `Kuronons/FZ_graphics` (including full 3-mood character sets).
+- **Create Custom (`.bmx`):** Click **+ Create custom BG / PFP** to turn any image (`PNG`, `JPG`, `WebP`, `GIF`) from your computer into a Flipper `.bmx` background or profile picture, with the same live sliders as *GIF to Anim*.
+- **Install or Export:** Send directly to `/ext/asset_packs/<Pack>/Icons/Passport/` over USB, or download as `.bmx` / `.zip`.
+
+> **Note:** Custom `.bmx` Passports only work on **Momentum**, **RogueMaster**, or **Xtreme** firmware (select your pack in *Momentum → Interface → Graphics → Asset Pack*). **Official** and **Unleashed** firmwares do not support external Passport images, so USB install in the Passport tab is automatically disabled when those firmwares are detected.
+
+---
+
+## Good to Know
+
+- **Supported Browsers:** Chrome, Brave, Edge, Opera (desktop).
+- **Linux Users:** If your Flipper isn't detected, make sure your user is in the `dialout` group (`sudo usermod -aG dialout $USER`) and re-login.
+- **Official / Unleashed vs. Momentum:**
+  - **Official & Unleashed** load animations only from `/ext/dolphin/` and include a built-in 1-hour TV dolphin animation in internal memory (which cannot be deleted from SD, only made rare with **Boost weights**).
+  - **Momentum & Xtreme** support `/ext/dolphin/`, `/ext/asset_packs/`, and custom **Passport** `.bmx` graphics.
+- **After Rebooting:** Once your changes are saved and your Flipper has rebooted, you can unplug the USB cable for normal use.
+
+---
+
+## For Developers
+
+- **Run locally:** `npm run dev` (Node.js 18+, opens on `http://127.0.0.1:8080`)
+- **Unit tests:** `http://127.0.0.1:8080/tests/unit.html`
+- **Rebuild community catalog:** `npm run build:catalog` (reads [`data/catalog-sources.json`](data/catalog-sources.json) and updates [`data/store-catalog.json`](data/store-catalog.json))
+- **Submit an animation pack:** Use the **+ Submit a pack** button in **More animations** or open a [GitHub Issue](https://github.com/Lotverp/Flipper-Anims/issues/new?template=submit-animation-pack.yml).
 
 ---
 
@@ -169,4 +93,4 @@ Flipper-Anims/
 Copyright (c) 2026 **Lotverp** — **All Rights Reserved**.  
 See [`LICENSE`](LICENSE) for full terms. No permission is granted to use, copy, modify, or distribute this source code without prior explicit written permission.
 
-*(Third-party community animations listed in **More animations** remain the property of their respective authors on GitHub.)*
+*(Third-party community animations and Passport graphics remain the property of their respective authors on GitHub.)*

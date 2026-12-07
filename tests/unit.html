@@ -14,11 +14,21 @@
   <pre id="out">Running...</pre>
   <script type="module">
     import { encodeVarint, decodeVarint, fieldVarint, fieldString, decodeFields, concatBytes } from "../src/protocol/protobuf.js";
-    import { decodeBm, encodeBm, heatshrinkDecode, heatshrinkEncode, inspectBm, sanitizeBmForFlipper } from "../src/codec/bmCodec.js";
-    import { buildManifestTxt, buildMetaTxt, parseManifestTxt, parseMetaTxt, updateMetaDuration } from "../src/codec/manifest.js";
+    import { decodeBm, decodeBmx, encodeBm, encodeBmx, heatshrinkDecode, heatshrinkEncode, inspectBm, sanitizeBmForFlipper } from "../src/codec/bmCodec.js";
+    import {
+      boostWeightsForInternalSuppression,
+      buildManifestTxt,
+      buildMetaTxt,
+      MAX_ANIMATION_DURATION,
+      MAX_ANIMATION_WEIGHT,
+      parseManifestTxt,
+      parseMetaTxt,
+      updateMetaDuration,
+    } from "../src/codec/manifest.js";
     import { convertRgbaFrameToBitmap, encodeBitmapFrame, sanitizeAnimName } from "../src/codec/gifConverter.js";
     import { decodeGifPureJs } from "../src/codec/gifDecoder.js";
     import { buildZip } from "../src/codec/zipBuilder.js";
+    import { readZip } from "../src/codec/zipReader.js";
 
     const logs = [];
     let failed = 0;
@@ -26,6 +36,16 @@
     function test(name, fn) {
       try {
         fn();
+        logs.push(`PASS: ${name}`);
+      } catch (err) {
+        failed++;
+        logs.push(`FAIL: ${name} -> ${err.message}`);
+      }
+    }
+
+    async function testAsync(name, fn) {
+      try {
+        await fn();
         logs.push(`PASS: ${name}`);
       } catch (err) {
         failed++;
@@ -82,22 +102,41 @@
       assert(m.framesOrder.join(",") === "0,1,2,1,0", "Frames order mismatch");
     });
 
-    test("manifest.txt round-trip", () => {
+    test("manifest.txt round-trip (supports full uint8 Weight 0..255)", () => {
       const sample = [
-        { name: "AssDance", active: true, minButthurt: 0, maxButthurt: 14, minLevel: 0, maxLevel: 30, weight: 10 },
+        { name: "AssDance", active: true, minButthurt: 0, maxButthurt: 14, minLevel: 0, maxLevel: 30, weight: 255 },
+        { name: "ClampedHigh", active: true, minButthurt: 0, maxButthurt: 14, minLevel: 0, maxLevel: 30, weight: 999 },
         { name: "InactiveAnim", active: false, minButthurt: 0, maxButthurt: 14, minLevel: 0, maxLevel: 30, weight: 8 },
       ];
       const text = buildManifestTxt(sample);
       const parsed = parseManifestTxt(text);
-      assert(parsed.size === 1, `Expected 1 active entry, got ${parsed.size}`);
-      assert(parsed.has("AssDance") && parsed.get("AssDance").weight === 10, "Manifest entry mismatch");
+      assert(parsed.size === 2, `Expected 2 active entries, got ${parsed.size}`);
+      assert(parsed.get("AssDance")?.weight === 255, "Weight 255 not preserved");
+      assert(parsed.get("ClampedHigh")?.weight === MAX_ANIMATION_WEIGHT, "Weight not clamped to 255");
     });
 
-    test("meta.txt Duration update preserves other fields", () => {
+    test("boostWeightsForInternalSuppression scales active weights proportionally to 255", () => {
+      const list = [
+        { name: "A", active: true, weight: 10 },
+        { name: "B", active: true, weight: 5 },
+        { name: "C", active: false, weight: 8 },
+        { name: "D", active: true, weight: 0 },
+      ];
+      const changed = boostWeightsForInternalSuppression(list);
+      assert(changed === 2, `Expected 2 changed, got ${changed}`);
+      assert(list[0].weight === 255, `Expected A=255, got ${list[0].weight}`);
+      assert(list[1].weight === 128, `Expected B=128, got ${list[1].weight}`);
+      assert(list[2].weight === 8, "Inactive animation weight should stay unchanged");
+      assert(list[3].weight === 0, "Zero-weight animation should stay 0");
+    });
+
+    test("meta.txt Duration update preserves other fields and clamps to uint16 max (65535)", () => {
       const orig = "Filetype: Flipper Animation\nWidth: 128\nHeight: 64\nDuration: 3600\nActive cooldown: 7\n";
       const updated = updateMetaDuration(orig, 60);
       assert(updated.includes("Duration: 60"), "Duration not updated");
       assert(updated.includes("Active cooldown: 7"), "Other fields not preserved");
+      const clamped = updateMetaDuration(orig, 86400);
+      assert(clamped.includes(`Duration: ${MAX_ANIMATION_DURATION}`), "Duration not clamped to uint16 max 65535");
     });
 
     test("heatshrinkEncode + decode round-trip on 1024B OLED bitmap", () => {
@@ -171,6 +210,26 @@
       assert(info.ok && info.decodedLength === 1024, "Encoded .bm failed Flipper inspection");
     });
 
+    test("encodeBmx + decodeBmx round-trip for 46x49 Passport PFP & 128x64 BG", () => {
+      const pfpBmp = new Uint8Array(Math.ceil(46 / 8) * 49);
+      for (let i = 0; i < pfpBmp.length; i++) pfpBmp[i] = (i * 29 + 7) & 0xff;
+      const bmx = encodeBmx(pfpBmp, 46, 49);
+      const dec = decodeBmx(bmx);
+      assert(dec.width === 46 && dec.height === 49, `Expected 46x49, got ${dec.width}x${dec.height}`);
+      assert(dec.bitmap.length === pfpBmp.length, `Expected ${pfpBmp.length}B, got ${dec.bitmap.length}B`);
+      for (let i = 0; i < pfpBmp.length; i++) {
+        assert(dec.bitmap[i] === pfpBmp[i], `PFP byte mismatch at ${i}`);
+      }
+
+      const rgba = new Uint8ClampedArray(92 * 98 * 4);
+      rgba.fill(255);
+      for (let i = 0; i < 92 * 49; i++) {
+        rgba[i * 4] = 0; rgba[i * 4 + 1] = 0; rgba[i * 4 + 2] = 0;
+      }
+      const conv = convertRgbaFrameToBitmap(rgba, 92, 98, { targetWidth: 46, targetHeight: 49, dither: "threshold" });
+      assert(conv.length === 6 * 49, `Expected 294B for 46x49 bitmap, got ${conv.length}`);
+    });
+
     test("sanitizeAnimName cleans filenames for Flipper folders", () => {
       assert(sanitizeAnimName("My Cool GIF!!.gif") === "My_Cool_GIF", "Sanitize failed");
       assert(sanitizeAnimName("   ") === "custom_gif", "Empty fallback failed");
@@ -194,6 +253,83 @@
       assert(zip[0] === 0x50 && zip[1] === 0x4b && zip[2] === 0x03 && zip[3] === 0x04, "Missing ZIP local header");
       const eocdOffset = zip.length - 22;
       assert(zip[eocdOffset] === 0x50 && zip[eocdOffset + 1] === 0x4b && zip[eocdOffset + 2] === 0x05 && zip[eocdOffset + 3] === 0x06, "Missing ZIP EOCD");
+    });
+
+    await testAsync("readZip round-trips STORE archives from buildZip", async () => {
+      const payload = new TextEncoder().encode("Filetype: Flipper Animation\nVersion: 1\n");
+      const bm = new Uint8Array([0x00, 0xaa, 0x55, 0xff]);
+      const zip = buildZip([
+        { path: "Pack/Anims/Demo/meta.txt", bytes: payload },
+        { path: "Pack/Anims/Demo/frame_0.bm", bytes: bm },
+      ]);
+      const files = await readZip(zip);
+      assert(files.size === 2, `Expected 2 files, got ${files.size}`);
+      assert(new TextDecoder().decode(files.get("Pack/Anims/Demo/meta.txt")) === "Filetype: Flipper Animation\nVersion: 1\n", "meta.txt mismatch");
+      const outBm = files.get("Pack/Anims/Demo/frame_0.bm");
+      assert(outBm && outBm.length === 4 && outBm[1] === 0xaa && outBm[3] === 0xff, "frame_0.bm mismatch");
+    });
+
+    await testAsync("readZip decompresses DEFLATE archives with data descriptors (flag 0x08)", async () => {
+      // Minimal valid ZIP with 1 deflated entry ("hello.txt" -> "Hello Flipper Zero!"),
+      // local header compressedSize=0 and general purpose bit 3 (0x0008) set
+      const rawText = new TextEncoder().encode("Hello Flipper Zero! ".repeat(20));
+      const cs = new CompressionStream("deflate-raw");
+      const w = cs.writable.getWriter();
+      w.write(rawText);
+      w.close();
+      const chunks = [];
+      const r = cs.readable.getReader();
+      while (true) {
+        const { done, value } = await r.read();
+        if (done) break;
+        chunks.push(value);
+      }
+      const compLen = chunks.reduce((s, c) => s + c.length, 0);
+      const comp = new Uint8Array(compLen);
+      let off = 0;
+      for (const c of chunks) { comp.set(c, off); off += c.length; }
+
+      const name = new TextEncoder().encode("anim/meta.txt");
+      const local = new Uint8Array(30 + name.length);
+      const lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0008, true); // data descriptor flag
+      lv.setUint16(8, 8, true);      // DEFLATE
+      lv.setUint16(26, name.length, true);
+      local.set(name, 30);
+
+      const desc = new Uint8Array(16);
+      const dvDesc = new DataView(desc.buffer);
+      dvDesc.setUint32(0, 0x08074b50, true);
+      dvDesc.setUint32(8, comp.length, true);
+      dvDesc.setUint32(12, rawText.length, true);
+
+      const cdOffset = local.length + comp.length + desc.length;
+      const cd = new Uint8Array(46 + name.length);
+      const cv = new DataView(cd.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0008, true);
+      cv.setUint16(10, 8, true);
+      cv.setUint32(20, comp.length, true);
+      cv.setUint32(24, rawText.length, true);
+      cv.setUint16(28, name.length, true);
+      cv.setUint32(42, 0, true);
+      cd.set(name, 46);
+
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, 1, true);
+      ev.setUint16(10, 1, true);
+      ev.setUint32(12, cd.length, true);
+      ev.setUint32(16, cdOffset, true);
+
+      const zip = concatBytes(local, comp, desc, cd, eocd);
+      const files = await readZip(zip);
+      assert(new TextDecoder().decode(files.get("anim/meta.txt")) === new TextDecoder().decode(rawText), "DEFLATE output mismatch");
     });
 
     const summary = failed === 0 ? `ALL ${logs.length} TESTS PASSED` : `${failed} TEST(S) FAILED`;

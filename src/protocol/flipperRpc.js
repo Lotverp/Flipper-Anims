@@ -665,6 +665,18 @@ export class FlipperRpcClient {
     await this.disconnect();
   }
 
+  async discoverAssetPackNames() {
+    try {
+      const packs = await this.listDir("/ext/asset_packs");
+      return packs
+        .filter((e) => e.type === "DIR" && !e.name.startsWith("."))
+        .map((e) => e.name)
+        .sort((a, b) => a.localeCompare(b));
+    } catch {
+      return [];
+    }
+  }
+
   async discoverAnimationRoots() {
     const roots = [{ path: "/ext/dolphin", label: "/ext/dolphin", primary: true }];
     try {

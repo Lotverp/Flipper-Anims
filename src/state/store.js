@@ -10,6 +10,7 @@ export function createStore() {
       sdFree: 0,
     },
     roots: [{ path: "/ext/dolphin", label: "/ext/dolphin", primary: true }],
+    assetPacks: [],
     currentRoot: "__ALL__",
 
     animations: [],

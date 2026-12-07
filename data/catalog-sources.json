@@ -1,4 +1,5 @@
 [
+  { "repo": "wrenchathome/flip0anims", "branch": "main" },
   { "repo": "WillyJL/Flipper-WatchDogs-AssetPack", "branch": "main", "defaultCat": "Cyber & Hacking", "defaultGenre": "Watch Dogs" },
   { "repo": "naisatoh/Psyduck-Asset-Pack", "branch": "main", "defaultCat": "Gaming", "defaultGenre": "Pokemon" },
   { "repo": "int0xmonkey/Haunter-Asset-Pack", "branch": "main", "defaultCat": "Gaming", "defaultGenre": "Pokemon" },
@@ -9,7 +10,6 @@
   { "repo": "Haseosama/FZ_Animations", "branch": "main" },
   { "repo": "stopoxy/FZAnimations", "branch": "main" },
   { "repo": "CharlesTheGreat77/FlipperZeroAnimation", "branch": "main" },
-  { "repo": "wrenchathome/flip0anims", "branch": "main" },
   { "repo": "skizzophrenic/Talking-Sasquach", "branch": "main" },
   { "repo": "HexxedBitHeadz/FlipperZeroWallpaper", "branch": "main", "defaultCat": "Anime & Manga", "defaultGenre": "Anime" },
   { "repo": "topbillin/animations", "branch": "main" },
@@ -50,5 +50,7 @@
   { "repo": "fernandofei/H2HC_flipper_animation", "branch": "main", "defaultCat": "Cyber & Hacking", "defaultGenre": "Hacking & Tech" },
   { "repo": "h0e4a0r1t/Flipper_Zero_iKun_Animation", "branch": "main" },
   { "repo": "k4n3d4-sh0t4r0/Stickman-AssetPack-FlipperZero", "branch": "main" },
-  { "repo": "mnenkov/flipper-zero-animations", "branch": "main" }
+  { "repo": "mnenkov/flipper-zero-animations", "branch": "main" },
+  { "repo": "the1anonlypr3/pr3s_anim_haven", "branch": "main", "pathPrefix": "animations ^-^", "scanZips": true, "keepVariants": true },
+  { "repo": "Kuronons/FZ_graphics", "branch": "main", "pathPrefix": "Animations", "scanZips": true, "keepVariants": true }
 ]

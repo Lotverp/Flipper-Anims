@@ -6,7 +6,7 @@ import {
   sanitizeAnimName,
 } from "../codec/gifConverter.js";
 import { decodeGifFrames } from "../codec/gifDecoder.js";
-import { buildMetaTxt } from "../codec/manifest.js";
+import { buildMetaTxt, MAX_ANIMATION_DURATION } from "../codec/manifest.js";
 import { buildZip } from "../codec/zipBuilder.js";
 import { stringToBytes } from "../protocol/protobuf.js";
 import { formatBytes } from "../utils/format.js";
@@ -145,7 +145,7 @@ export class GifStudioController {
 
   _getSettings() {
     const fps = Math.max(1, Math.min(30, parseInt(this.el.fpsInput.value, 10) || DEFAULTS.fps));
-    const duration = Math.max(15, Math.min(86400, parseInt(this.el.durationInput.value, 10) || DEFAULTS.duration));
+    const duration = Math.max(15, Math.min(MAX_ANIMATION_DURATION, parseInt(this.el.durationInput.value, 10) || DEFAULTS.duration));
     return {
       name: sanitizeAnimName(this.el.nameInput.value),
       fps,
@@ -319,6 +319,8 @@ export class GifStudioController {
 
     try {
       await this.onInstallAnimation(pkg);
+    } catch (err) {
+      this.toast.show(`Install failed: ${err.message || err}`, "error", 5000);
     } finally {
       this.installing = false;
       this.refreshConnectionState();

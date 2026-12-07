@@ -129,6 +129,37 @@ export function encodeBm(bitmapBytes) {
   return raw;
 }
 
+/**
+ * Encode a 1-bit Flipper bitmap into Momentum/Xtreme/RogueMaster .bmx format:
+ * uint32LE(width) + uint32LE(height) + standard .bm frame payload.
+ */
+export function encodeBmx(bitmapBytes, width, height) {
+  const bm = encodeBm(bitmapBytes);
+  const out = new Uint8Array(8 + bm.length);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, width, true);
+  dv.setUint32(4, height, true);
+  out.set(bm, 8);
+  return out;
+}
+
+/**
+ * Decode a Flipper .bmx static icon into { width, height, bitmap }.
+ */
+export function decodeBmx(bmxBytes) {
+  if (!bmxBytes || bmxBytes.length < 9) {
+    return { width: 0, height: 0, bitmap: new Uint8Array(0) };
+  }
+  const dv = new DataView(bmxBytes.buffer, bmxBytes.byteOffset, bmxBytes.byteLength);
+  const width = dv.getUint32(0, true);
+  const height = dv.getUint32(4, true);
+  if (width === 0 || height === 0 || width > 256 || height > 256) {
+    return { width: 0, height: 0, bitmap: new Uint8Array(0) };
+  }
+  const bitmap = decodeBm(bmxBytes.subarray(8), width, height);
+  return { width, height, bitmap };
+}
+
 export function inspectBm(bmBytes, width = 128, height = 64) {
   const expected = Math.ceil(width / 8) * height;
   if (!bmBytes || bmBytes.length === 0) {

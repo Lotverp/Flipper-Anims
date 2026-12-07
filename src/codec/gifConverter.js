@@ -12,6 +12,8 @@ export function convertRgbaFrameToBitmap(
   srcWidth,
   srcHeight,
   {
+    targetWidth = FLIPPER_WIDTH,
+    targetHeight = FLIPPER_HEIGHT,
     resizeMode = "contain",
     contrast = 1.5,
     brightness = 1.1,
@@ -20,11 +22,11 @@ export function convertRgbaFrameToBitmap(
     invert = false,
   } = {}
 ) {
-  const w = FLIPPER_WIDTH;
-  const h = FLIPPER_HEIGHT;
+  const w = targetWidth;
+  const h = targetHeight;
 
-  // Step 1: Composite onto white background and resize to 128x64
-  const resized = resizeRgbaTo128x64(rgba, srcWidth, srcHeight, resizeMode);
+  // Step 1: Composite onto white background and resize to target dimensions
+  const resized = resizeRgbaToSize(rgba, srcWidth, srcHeight, w, h, resizeMode);
 
   // Step 2: Convert to luminance (0..255) with brightness & contrast
   const luma = new Float32Array(w * h);
@@ -47,7 +49,7 @@ export function convertRgbaFrameToBitmap(
   const sharpened = sharpness !== 1 ? applySharpness(luma, w, h, sharpness) : luma;
 
   // Step 4: Dither to 1-bit Flipper bitmap (1 = dark/ink pixel, 0 = light/OLED bg)
-  const stride = w >> 3; // 16 bytes per row
+  const stride = Math.ceil(w / 8);
   const bitmap = new Uint8Array(stride * h);
 
   if (dither === "threshold") {
@@ -108,9 +110,7 @@ export function encodeBitmapFrame(bitmap) {
   return encodeBm(bitmap);
 }
 
-function resizeRgbaTo128x64(rgba, srcW, srcH, mode) {
-  const dstW = FLIPPER_WIDTH;
-  const dstH = FLIPPER_HEIGHT;
+function resizeRgbaToSize(rgba, srcW, srcH, dstW, dstH, mode) {
 
   // Use Canvas 2D high-quality downsampling when in a browser DOM environment
   if (typeof document !== "undefined") {
