@@ -66,7 +66,7 @@
               <path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" />
               <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
             </svg>
-            Create your own gif
+            AI Prompts
           </button>
           <button id="navPassport" class="nav-tab" type="button">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -430,39 +430,18 @@
         </div>
       </section>
 
-      <!-- Create Your Own GIF (AI Prompt) View -->
+      <!-- AI Prompts Library View -->
       <section id="createGifView" class="store-view" hidden>
         <div class="store-header">
           <div>
-            <h1 class="store-title">Create your own gif</h1>
-            <p class="store-sub">Generate a Flipper-ready monochrome pixel art GIF with AI, then convert it in <strong>GIF to Anim</strong>.</p>
+            <h1 class="store-title">AI Prompts</h1>
+            <p class="store-sub">Ready-to-use prompts for Flipper Zero animations, GIFs, Passport backgrounds, and 46×49 profile pictures.</p>
           </div>
-          <span class="tag">AI Prompt • 128×64</span>
+          <span class="tag">1-Bit • 128×64 &amp; 46×49</span>
         </div>
 
-        <div class="ai-prompt-card">
-          <div class="ai-prompt-head">
-            <div>
-              <h2 class="gif-controls-title">AI Animation Prompt</h2>
-              <p class="ai-prompt-desc">
-                Want to create a custom Flipper animation from scratch? Paste this prompt into your favorite AI image/video generator and replace <code>[CONTENT DESCRIPTION]</code> with whatever subject or action you want:
-              </p>
-            </div>
-          </div>
-
-          <pre id="aiGifPromptText" class="code-box ai-prompt-box">1-bit monochrome black and white pixel art animated GIF of [CONTENT DESCRIPTION], crisp sharp pixels, no anti-aliasing, high contrast pure black (#000000) and pure white (#FFFFFF), centered subject on a solid background, retro handheld LCD screen aesthetic, clean seamless loop, clear bold silhouettes suited for a 128x64 monochrome display</pre>
-
-          <div class="ai-prompt-actions">
-            <button id="btnCopyAiPrompt" class="btn btn-primary" type="button">Copy prompt</button>
-            <button id="btnGoToGifConverter" class="btn" type="button">Open GIF to Anim →</button>
-          </div>
-
-          <ol class="connect-notes ai-prompt-steps">
-            <li>Copy the prompt above and replace <code>[CONTENT DESCRIPTION]</code> with your idea (e.g. <em>a sleeping cat</em>, <em>a spinning skull</em>).</li>
-            <li>Generate and download the animation as a <code>.gif</code> file.</li>
-            <li>Open <strong>GIF to Anim</strong> to convert it into 128×64 <code>.bm</code> frames and install it directly on your Flipper Zero.</li>
-          </ol>
-        </div>
+        <div id="aiPromptTabs" class="cat-tabs" role="tablist" aria-label="Prompt categories"></div>
+        <div id="aiPromptList" class="ai-prompts-grid"></div>
       </section>
 
       <!-- Passport Customizer View (Backgrounds + Profile Pictures + Custom Creator) -->

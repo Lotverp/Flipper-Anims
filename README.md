@@ -52,29 +52,43 @@ Convert any `.gif` file into a Flipper-ready `128×64` black-and-orange animatio
 
 ---
 
-### 5. Create your own gif — AI Prompt Helper
-Don't have a GIF yet? Copy the built-in prompt, paste it into your favorite AI image/GIF generator with your idea (like *"a sleeping cat"* or *"a spinning skull"*), and then convert the result in **GIF to Anim**.
+### 5. AI Prompts — Ready-to-Use Prompts for Everything
+Don't have a picture or GIF yet? Open **AI Prompts** and pick a category:
+- **GIF & Animations (`128×64`)** — idle mascots, cyberpunk terminals, retro pixel pets, and sci-fi loaders.
+- **Profile Pictures (`46×49`)** — pixel art portraits, high-contrast avatars, and 3-mood expression sheets (*Happy / Okay / Angry*).
+- **Passport Backgrounds (`128×64`)** — Passport frames with space for your portrait & stats, or full-screen pixel scenes.
+- **Icons & Sprites** — crisp 1-bit icons and frame-by-frame horizontal sprite strips.
+
+Click **Copy prompt**, replace the `[BRACKETS]` with your idea (for example *"a sleeping cat"*), paste it into any AI image/GIF generator, and then click the shortcut button on the card (**Open GIF to Anim →**, **Open Passport PFP →**, etc.) to load your result right into the tool.
 
 ---
 
 ### 6. Passport — Customize Your Flipper Passport *(Momentum / RogueMaster / Xtreme)*
-Personalize your Flipper's **Passport Background (`128×64`)** and **Profile Pictures (`46×49`)** for *Happy*, *Okay*, and *Angry* moods:
-- **Live Preview:** See how your Background + Profile Picture look together before installing.
-- **Ready-made Gallery:** Pick from **13 Backgrounds** and **63 Profile Pictures** from `Kuronons/FZ_graphics` (including full 3-mood character sets).
-- **Create Custom (`.bmx`):** Click **+ Create custom BG / PFP** to turn any image (`PNG`, `JPG`, `WebP`, `GIF`) from your computer into a Flipper `.bmx` background or profile picture, with the same live sliders as *GIF to Anim*.
-- **Install or Export:** Send directly to `/ext/asset_packs/<Pack>/Icons/Passport/` over USB, or download as `.bmx` / `.zip`.
+Make your Flipper's Passport screen truly yours, with a **128×64 Live Preview** showing your Flipper's name, mood (*Happy*, *Okay*, *Angry*), and level in real time:
+- **Backgrounds (`128×64`):** Choose **Empty Background** (completely blank) or pick from **13 ready-made backgrounds**.
+- **Profile Pictures (`46×49`):**
+  - Choose **No Profile Picture** to hide the dolphin (if you have a custom background, it automatically blends seamlessly so there's no ugly white box covering your image!).
+  - Pick from **63 ready-made portraits** (including full 3-mood sets), or your own **Saved on Flipper** pictures.
+- **Custom Image (Turn Any Photo or `.bmx` Into a Passport):**
+  1. Open **Custom Image** and choose **Profile Picture (46×49)** or **Background (128×64)**.
+  2. Drop any `PNG`, `JPG`, `WebP`, `GIF`, or even an existing `.bmx` file.
+  3. **Drag directly on the Passport preview** to position the face, and **scroll your mouse wheel** (or use the **Zoom** slider from `0.15×` to `6.00×`) to resize it.
+  4. Give it a name in **Image name**, tweak **Dithering** (*Floyd-Steinberg*, *Atkinson*, *Ordered Bayer 4×4*, *Threshold*), **Contrast**, **Brightness**, **Sharpness**, or **Invert colors**.
+  5. Click **Save to Profile Pictures** to store it on your Flipper's SD card (`/ext/apps_data/flipper_anims/passport_pfps/`) so it stays available on **any browser or computer** (you can delete saved ones anytime using the red trash icon).
+- **Install or Export:** Pick your target **Asset Pack** (or create a new one like `Custom_Passport`) and click **Install to Flipper** (or **Download ZIP**).
 
-> **Note:** Custom `.bmx` Passports only work on **Momentum**, **RogueMaster**, or **Xtreme** firmware (select your pack in *Momentum → Interface → Graphics → Asset Pack*). **Official** and **Unleashed** firmwares do not support external Passport images, so USB install in the Passport tab is automatically disabled when those firmwares are detected.
+> **Note:** Custom `.bmx` Passports only work on **Momentum**, **RogueMaster**, or **Xtreme** firmware. After installing and rebooting, select your pack on the Flipper in **Momentum → Interface → Graphics → Asset Pack**. **Official** and **Unleashed** firmwares do not support external Passport images, so USB install in the Passport tab is disabled on those firmwares.
 
 ---
 
-## Good to Know
+## Good to Know (Quick Answers)
 
 - **Supported Browsers:** Chrome, Brave, Edge, Opera (desktop).
-- **Linux Users:** If your Flipper isn't detected, make sure your user is in the `dialout` group (`sudo usermod -aG dialout $USER`) and re-login.
+- **Linux Users:** If your Flipper isn't detected, make sure your user is in the `dialout` group (`sudo usermod -aG dialout $USER`) and log out/in again.
 - **Official / Unleashed vs. Momentum:**
   - **Official & Unleashed** load animations only from `/ext/dolphin/` and include a built-in 1-hour TV dolphin animation in internal memory (which cannot be deleted from SD, only made rare with **Boost weights**).
   - **Momentum & Xtreme** support `/ext/dolphin/`, `/ext/asset_packs/`, and custom **Passport** `.bmx` graphics.
+- **Passport doesn't update after installing?** Make sure you **reboot** your Flipper and select your Asset Pack under **Momentum → Interface → Graphics → Asset Pack**.
 - **After Rebooting:** Once your changes are saved and your Flipper has rebooted, you can unplug the USB cable for normal use.
 
 ---

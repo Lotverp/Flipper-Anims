@@ -112,9 +112,8 @@ const ui = {
   addAnimsView: $("addAnimsView"),
   gifStudioView: $("gifStudioView"),
   createGifView: $("createGifView"),
-  aiGifPromptText: $("aiGifPromptText"),
-  btnCopyAiPrompt: $("btnCopyAiPrompt"),
-  btnGoToGifConverter: $("btnGoToGifConverter"),
+  aiPromptTabs: $("aiPromptTabs"),
+  aiPromptList: $("aiPromptList"),
   addTargetRoot: $("addTargetRoot"),
   dropZone: $("dropZone"),
   btnPickDirectory: $("btnPickDirectory"),
@@ -2474,6 +2473,205 @@ const gifStudio = new GifStudioController({
   onRequestConnect: () => connectFlipper(null, false),
 });
 
+const AI_PROMPT_CATEGORIES = [
+  { id: "all", label: "All" },
+  { id: "gif", label: "GIF & Animations" },
+  { id: "pfp", label: "Profile Pictures (46×49)" },
+  { id: "bg", label: "Passport Backgrounds (128×64)" },
+  { id: "icons", label: "Icons & Sprites" },
+];
+
+const AI_PROMPTS = [
+  {
+    category: "gif",
+    title: "Idle Mascot / Character Loop",
+    size: "128×64",
+    targetView: "gif",
+    targetLabel: "Open GIF to Anim →",
+    desc: "Seamless looping desktop idle animation with bold silhouettes for Flipper Zero.",
+    prompt:
+      "1-bit monochrome black and white pixel art animated GIF of [CHARACTER OR MASCOT DOING AN IDLE ACTION], crisp sharp pixels, no anti-aliasing, no gray tones, pure black (#000000) ink on pure white (#FFFFFF) background, centered subject, retro handheld LCD screen aesthetic, clean seamless loop, clear bold silhouettes suited for a 128x64 display",
+  },
+  {
+    category: "gif",
+    title: "Cyberpunk / Hacker Terminal Loop",
+    size: "128×64",
+    targetView: "gif",
+    targetLabel: "Open GIF to Anim →",
+    desc: "Animated HUD, radar sweep, glitching skull, or retro terminal screen for idle desktop.",
+    prompt:
+      "1-bit monochrome pixel art animated GIF of [CYBERPUNK HUD / RADAR SWEEP / GLITCHING SKULL / TERMINAL], pure black (#000000) and pure white (#FFFFFF) only, no gradients, no anti-aliasing, sharp 1px lines and crisp dithering, 2:1 widescreen composition for a 128x64 retro LCD screen, seamless 16-frame loop",
+  },
+  {
+    category: "gif",
+    title: "Retro Pixel Pet / Creature",
+    size: "128×64",
+    targetView: "gif",
+    targetLabel: "Open GIF to Anim →",
+    desc: "Tamagotchi-style sleeping, blinking, or walking companion animation.",
+    prompt:
+      "1-bit black and white tamagotchi pixel art animated GIF of [CUTE CREATURE OR DOLPHIN SLEEPING / BLINKING / WALKING], chunky readable pixels, pure #000000 on solid #FFFFFF background, no shading gradients, charming retro virtual pet style, 2:1 aspect ratio, seamless loop for 128x64 screen",
+  },
+  {
+    category: "gif",
+    title: "3D Wireframe / Sci-Fi Loader",
+    size: "128×64",
+    targetView: "gif",
+    targetLabel: "Open GIF to Anim →",
+    desc: "Spinning wireframe cube, planet, DNA helix, or audio waveform.",
+    prompt:
+      "1-bit monochrome black and white pixel art animated GIF of [SPINNING WIREFRAME CUBE / SATURN / DNA HELIX / AUDIO WAVEFORM], crisp 1-pixel outlines, pure black (#000000) on pure white (#FFFFFF), no blur, no gray anti-aliasing, high-contrast retro oscilloscope look, centered in 2:1 frame for 128x64 OLED, seamless loop",
+  },
+  {
+    category: "pfp",
+    title: "Pixel Art Passport Portrait",
+    size: "46×49",
+    targetView: "passport_pfp",
+    targetLabel: "Open Passport PFP →",
+    desc: "Tightly framed head-and-shoulders pixel art avatar for Passport Profile Picture.",
+    prompt:
+      "1-bit monochrome black and white pixel art portrait of [CHARACTER OR PERSON], head and shoulders tightly framed, centered face filling 80% of the frame, crisp sharp pixels, pure black (#000000) on solid pure white (#FFFFFF) background, no anti-aliasing, high contrast facial features, square-ish 46x49 portrait ratio for Flipper Zero Passport",
+  },
+  {
+    category: "pfp",
+    title: "High-Contrast Photo / Stencil Avatar",
+    size: "46×49",
+    targetView: "passport_pfp",
+    targetLabel: "Open Passport PFP →",
+    desc: "Clean studio portrait or stencil style ready to import into Passport Custom Image.",
+    prompt:
+      "High-contrast black and white portrait of [PERSON OR CHARACTER], tight close-up on face, soft even lighting, clean pure white (#FFFFFF) studio background, strong facial shadows and clear eyes/mouth, minimal background clutter, ideal for 1-bit dithering into a 46x49 Flipper Zero Passport avatar",
+  },
+  {
+    category: "pfp",
+    title: "3-Mood Expression Set (Happy / Okay / Angry)",
+    size: "46×49 × 3",
+    targetView: "passport_pfp",
+    targetLabel: "Open Passport PFP →",
+    desc: "Generate 3 matching expressions of the same character for Happy, Okay, and Angry moods.",
+    prompt:
+      "3-panel sprite sheet showing the same character face in 3 moods side by side: 1) Happy smiling, 2) Okay neutral, 3) Angry frowning. 1-bit monochrome pure black (#000000) and pure white (#FFFFFF) pixel art of [CHARACTER], identical head size and framing in each panel, crisp sharp pixels, no gray tones, designed for 46x49 Flipper Passport icons",
+  },
+  {
+    category: "bg",
+    title: "Passport Frame with Left PFP & Right Text Space",
+    size: "128×64",
+    targetView: "passport_bg",
+    targetLabel: "Open Passport BG →",
+    desc: "Custom Passport border keeping (11,2,46×49) clear for PFP and right side clean for stats.",
+    prompt:
+      "1-bit monochrome black and white pixel art UI frame for a 128x64 handheld screen, decorative retro cyber border, clean empty white box on the left side for a 46x49 portrait and clean empty white area on the right half for text, pure #000000 and #FFFFFF only, crisp 1px lines, no anti-aliasing",
+  },
+  {
+    category: "bg",
+    title: "Full-Screen Monochrome Pixel Scene",
+    size: "128×64",
+    targetView: "passport_bg",
+    targetLabel: "Open Passport BG →",
+    desc: "Widescreen 2:1 pixel art backdrop (cityscape, mountains, cockpit) for Passport Background.",
+    prompt:
+      "1-bit monochrome black and white pixel art landscape of [CYBERPUNK SKYLINE / NIGHT MOUNTAINS / SPACESHIP COCKPIT], 2:1 widescreen aspect ratio for 128x64 display, pure black (#000000) and pure white (#FFFFFF) only, clean ordered dithering, lighter right half for readable overlay text, no anti-aliasing",
+  },
+  {
+    category: "icons",
+    title: "1-Bit Pixel Icon / Badge",
+    size: "Icon",
+    targetView: "passport",
+    targetLabel: "Open Passport →",
+    desc: "Bold retro monochrome icon or emblem with crisp edges and zero gray blur.",
+    prompt:
+      "1-bit monochrome black and white pixel art icon of [OBJECT OR EMBLEM], bold clean silhouette, crisp 1px pixel edges, no anti-aliasing, no gradients, centered on a solid pure white (#FFFFFF) background, classic handheld LCD bitmap style",
+  },
+  {
+    category: "icons",
+    title: "Horizontal Sprite Strip (Frame-by-Frame)",
+    size: "Sprite Strip",
+    targetView: "add",
+    targetLabel: "Open Add Animations →",
+    desc: "4 to 6 sequential animation frames in a horizontal strip for custom frame_0..frame_N packs.",
+    prompt:
+      "Horizontal 4-frame pixel art sprite sheet of [SUBJECT PERFORMING ACTION], each frame 128x64 in 1-bit pure black (#000000) on pure white (#FFFFFF), consistent scale and baseline across all 4 frames, crisp sharp pixels, no anti-aliasing, seamless loop from frame 4 back to frame 1",
+  },
+];
+
+let activeAiPromptCategory = "all";
+
+function renderAiPrompts() {
+  if (!ui.aiPromptTabs || !ui.aiPromptList) return;
+
+  ui.aiPromptTabs.innerHTML = AI_PROMPT_CATEGORIES.map((cat) => {
+    const count = cat.id === "all" ? AI_PROMPTS.length : AI_PROMPTS.filter((p) => p.category === cat.id).length;
+    return `<button type="button" class="cat-tab ${activeAiPromptCategory === cat.id ? "active" : ""}" data-cat="${cat.id}">${escapeHtml(cat.label)} <span class="seg-count">${count}</span></button>`;
+  }).join("");
+
+  const items =
+    activeAiPromptCategory === "all"
+      ? AI_PROMPTS
+      : AI_PROMPTS.filter((p) => p.category === activeAiPromptCategory);
+
+  ui.aiPromptList.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  for (const item of items) {
+    const catLabel = AI_PROMPT_CATEGORIES.find((c) => c.id === item.category)?.label || item.category;
+    const card = document.createElement("article");
+    card.className = "ai-prompt-card";
+    card.innerHTML = `
+      <div class="ai-prompt-head">
+        <div>
+          <h2 class="gif-controls-title">${escapeHtml(item.title)}</h2>
+          <p class="ai-prompt-desc">${escapeHtml(item.desc)}</p>
+        </div>
+        <div class="ai-prompt-badges">
+          <span class="tag">${escapeHtml(catLabel)}</span>
+          <span class="tag tag-active">${escapeHtml(item.size)}</span>
+        </div>
+      </div>
+      <pre class="code-box ai-prompt-box">${escapeHtml(item.prompt)}</pre>
+      <div class="ai-prompt-actions">
+        <button type="button" class="btn btn-sm btn-primary js-copy-prompt">Copy prompt</button>
+        <button type="button" class="btn btn-sm js-open-target">${escapeHtml(item.targetLabel)}</button>
+      </div>
+    `;
+    card.querySelector(".js-copy-prompt").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(item.prompt);
+        toast.show("Prompt copied to clipboard!", "success");
+      } catch {
+        toast.show("Could not copy prompt automatically.", "warn");
+      }
+    });
+    card.querySelector(".js-open-target").addEventListener("click", () => {
+      if (item.targetView === "gif") {
+        setActiveView("gif");
+      } else if (item.targetView === "add") {
+        setActiveView("add");
+      } else if (item.targetView === "passport_pfp") {
+        setActiveView("passport");
+        passportStudio.setSubTab("creator");
+        passportStudio.setCreatorKind("pfp");
+      } else if (item.targetView === "passport_bg") {
+        setActiveView("passport");
+        passportStudio.setSubTab("creator");
+        passportStudio.setCreatorKind("bg");
+      } else {
+        setActiveView("passport");
+      }
+    });
+    frag.appendChild(card);
+  }
+  ui.aiPromptList.appendChild(frag);
+}
+
+function initAiPrompts() {
+  ui.aiPromptTabs?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest(".cat-tab");
+    if (!btn) return;
+    activeAiPromptCategory = btn.dataset.cat || "all";
+    renderAiPrompts();
+  });
+  renderAiPrompts();
+}
+
 // Events
 function wireEvents() {
   ui.navMyFlipper.addEventListener("click", () => setActiveView("flipper"));
@@ -2482,15 +2680,7 @@ function wireEvents() {
   ui.navGifToAnim.addEventListener("click", () => setActiveView("gif"));
   ui.navCreateGif.addEventListener("click", () => setActiveView("create_gif"));
   ui.navPassport.addEventListener("click", () => setActiveView("passport"));
-  ui.btnCopyAiPrompt.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(ui.aiGifPromptText.textContent.trim());
-      toast.show("Prompt copied to clipboard!", "success");
-    } catch {
-      toast.show("Could not copy prompt automatically.", "warn");
-    }
-  });
-  ui.btnGoToGifConverter.addEventListener("click", () => setActiveView("gif"));
+  initAiPrompts();
   ui.btnHeroConnect.addEventListener("click", () => connectFlipper(null, false));
   ui.btnConnectToggle.addEventListener("click", () => {
     if (store.connected) {
