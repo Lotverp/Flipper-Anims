@@ -21,8 +21,8 @@ A free, browser-based tool to **manage, preview, create, and install Flipper Zer
 ### 1. My Flipper — Manage Your Installed Animations
 See every animation on your Flipper's SD card with a live preview of how it looks on the Flipper screen.
 - **Turn animations On / Off:** Flip the switch on any card to include or exclude it from your Flipper's idle rotation.
-- **Play one animation right now (⚡ Set now):** Play a specific animation immediately after reboot while keeping all your other active animations enabled.
-- **Pin one forever (📌 Set permanent):** Disable the other animations in that folder so your favorite stays on screen.
+- **Play one animation right now (Set now):** Play a specific animation immediately after reboot while keeping all your other active animations enabled.
+- **Pin one forever (Set permanent):** Disable the other animations in that folder so your favorite stays on screen.
 - **Control how often animations switch:** Use the **Cycle every...** dropdown (from `5 sec` to `1 hour`, or any custom number of seconds) to change how fast animations rotate.
 - **Adjust Weight (`0–255`):** Higher weight means an animation shows up more often. On Official/Unleashed firmware, you can click **Boost weights** (or **Actions ▾ → Maximize weights**) to minimize the built-in 1-hour TV dolphin animation.
 - **Edit details:** Click any animation screen to change its **levels (`0–30`)**, **mood/butthurt (`0–14`)**, **weight**, or **duration**, or to delete it.
