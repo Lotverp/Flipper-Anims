@@ -113,11 +113,14 @@ export function drawExactBitmapToCanvas(canvas, bitmap, width, height) {
  */
 export function drawPassportComposite(
   canvas,
-  { bgBitmap = null, pfpBitmap = null, name = "Flipper", mood = "Happy", level = 3 } = {}
+  { bgBitmap = null, pfpBitmap = null, isEmptyBg = false, name = "Flipper", mood = "Happy", level = 3 } = {}
 ) {
-  if (canvas.width !== OLED_WIDTH || canvas.height !== OLED_HEIGHT) {
-    canvas.width = OLED_WIDTH;
-    canvas.height = OLED_HEIGHT;
+  const SCALE = 3;
+  const W = OLED_WIDTH * SCALE;
+  const H = OLED_HEIGHT * SCALE;
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
   }
   let ctx = canvas._ctx2d;
   if (!ctx) {
@@ -125,11 +128,10 @@ export function drawPassportComposite(
     canvas._ctx2d = ctx;
   }
 
-  const img = new ImageData(OLED_WIDTH, OLED_HEIGHT);
-  const d32 = new Uint32Array(img.data.buffer);
-  d32.fill(BG_U32);
+  const grid = new Uint32Array(OLED_WIDTH * OLED_HEIGHT);
+  grid.fill(BG_U32);
 
-  const blit = (bmp, w, h, ox, oy) => {
+  const blit = (bmp, w, h, ox, oy, opaque = false) => {
     if (!bmp || bmp.length === 0) return;
     const stride = (w + 7) >> 3;
     for (let y = 0; y < h; y++) {
@@ -142,8 +144,11 @@ export function drawPassportComposite(
         if (dx < 0 || dx >= OLED_WIDTH) continue;
         const byteIdx = rowStart + (x >> 3);
         if (byteIdx >= bmp.length) break;
-        if ((bmp[byteIdx] >> (x & 7)) & 1) {
-          d32[dstRow + dx] = INK_U32;
+        const isInk = (bmp[byteIdx] >> (x & 7)) & 1;
+        if (isInk) {
+          grid[dstRow + dx] = INK_U32;
+        } else if (opaque) {
+          grid[dstRow + dx] = BG_U32;
         }
       }
     }
@@ -154,59 +159,78 @@ export function drawPassportComposite(
   } else {
     // Crisp fallback Flipper Passport frame
     for (let x = 2; x < 126; x++) {
-      d32[x] = INK_U32;
-      d32[63 * OLED_WIDTH + x] = INK_U32;
+      grid[x] = INK_U32;
+      grid[63 * OLED_WIDTH + x] = INK_U32;
     }
     for (let y = 2; y < 62; y++) {
-      d32[y * OLED_WIDTH] = INK_U32;
-      d32[y * OLED_WIDTH + 127] = INK_U32;
+      grid[y * OLED_WIDTH] = INK_U32;
+      grid[y * OLED_WIDTH + 127] = INK_U32;
     }
     for (let x = 59; x < 124; x++) {
-      d32[13 * OLED_WIDTH + x] = INK_U32;
-      d32[25 * OLED_WIDTH + x] = INK_U32;
-      d32[37 * OLED_WIDTH + x] = INK_U32;
+      grid[13 * OLED_WIDTH + x] = INK_U32;
+      grid[25 * OLED_WIDTH + x] = INK_U32;
+      grid[37 * OLED_WIDTH + x] = INK_U32;
     }
     // XP bar outline
     for (let x = 58; x <= 124; x++) {
-      d32[44 * OLED_WIDTH + x] = INK_U32;
-      d32[50 * OLED_WIDTH + x] = INK_U32;
+      grid[44 * OLED_WIDTH + x] = INK_U32;
+      grid[50 * OLED_WIDTH + x] = INK_U32;
     }
     for (let y = 44; y <= 50; y++) {
-      d32[y * OLED_WIDTH + 58] = INK_U32;
-      d32[y * OLED_WIDTH + 124] = INK_U32;
+      grid[y * OLED_WIDTH + 58] = INK_U32;
+      grid[y * OLED_WIDTH + 124] = INK_U32;
     }
     for (let y = 46; y <= 48; y++) {
-      for (let x = 60; x <= 102; x++) d32[y * OLED_WIDTH + x] = INK_U32;
+      for (let x = 60; x <= 102; x++) grid[y * OLED_WIDTH + x] = INK_U32;
     }
   }
 
-  // Clear portrait box area lightly only if no background; with custom BG draw directly like Momentum passport.c
   if (pfpBitmap && pfpBitmap.length > 0) {
-    blit(pfpBitmap, 46, 49, 11, 2);
-  } else {
+    blit(pfpBitmap, 46, 49, 11, 2, true);
+  } else if (!isEmptyBg) {
     // Subtle placeholder box at (11, 2, 46, 49)
     for (let x = 11; x < 57; x += 2) {
-      d32[2 * OLED_WIDTH + x] = INK_U32;
-      d32[50 * OLED_WIDTH + x] = INK_U32;
+      grid[2 * OLED_WIDTH + x] = INK_U32;
+      grid[50 * OLED_WIDTH + x] = INK_U32;
     }
     for (let y = 2; y < 51; y += 2) {
-      d32[y * OLED_WIDTH + 11] = INK_U32;
-      d32[y * OLED_WIDTH + 56] = INK_U32;
+      grid[y * OLED_WIDTH + 11] = INK_U32;
+      grid[y * OLED_WIDTH + 56] = INK_U32;
+    }
+  }
+
+  // Upscale 128x64 -> 384x192 with exact 3x3 integer pixels (no fractional distortion)
+  const img = new ImageData(W, H);
+  const d32 = new Uint32Array(img.data.buffer);
+  for (let y = 0; y < OLED_HEIGHT; y++) {
+    const srcRow = y * OLED_WIDTH;
+    const dstY = y * SCALE;
+    for (let x = 0; x < OLED_WIDTH; x++) {
+      const px = grid[srcRow + x];
+      const dstX = x * SCALE;
+      for (let sy = 0; sy < SCALE; sy++) {
+        const row = (dstY + sy) * W + dstX;
+        d32[row] = px;
+        d32[row + 1] = px;
+        d32[row + 2] = px;
+      }
     }
   }
 
   ctx.putImageData(img, 0, 0);
 
-  // Draw crisp simulated Flipper Passport text at exact Momentum coordinates (59, 10 / 22 / 34 / 42)
-  ctx.fillStyle = `rgb(${INK_R},${INK_G},${INK_B})`;
-  ctx.font = "bold 7px monospace";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillText(String(name || "Flipper").slice(0, 10), 59, 10);
-  ctx.font = "6.5px monospace";
-  ctx.fillText(`Mood: ${mood}`, 59, 22);
-  ctx.fillText(`Level: ${level}`, 59, 34);
-  ctx.font = "6px monospace";
-  ctx.fillText("1250/2000", 59, 42);
+  if (!isEmptyBg) {
+    // Draw crisp simulated Flipper Passport text at exact Momentum coordinates (scaled 3x)
+    ctx.fillStyle = `rgb(${INK_R},${INK_G},${INK_B})`;
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "bold 21px monospace";
+    ctx.fillText(String(name || "Flipper").slice(0, 10), 59 * SCALE, 10 * SCALE);
+    ctx.font = "19px monospace";
+    ctx.fillText(`Mood: ${mood}`, 59 * SCALE, 22 * SCALE);
+    ctx.fillText(`Level: ${level}`, 59 * SCALE, 34 * SCALE);
+    ctx.font = "17px monospace";
+    ctx.fillText("1250/2000", 59 * SCALE, 42 * SCALE);
+  }
 }
 
 export class OledAnimator {

@@ -25,7 +25,7 @@
       parseMetaTxt,
       updateMetaDuration,
     } from "../src/codec/manifest.js";
-    import { convertRgbaFrameToBitmap, encodeBitmapFrame, sanitizeAnimName } from "../src/codec/gifConverter.js";
+    import { computeDrawRect, convertRgbaFrameToBitmap, encodeBitmapFrame, sanitizeAnimName } from "../src/codec/gifConverter.js";
     import { decodeGifPureJs } from "../src/codec/gifDecoder.js";
     import { buildZip } from "../src/codec/zipBuilder.js";
     import { readZip } from "../src/codec/zipReader.js";
@@ -228,6 +228,33 @@
       }
       const conv = convertRgbaFrameToBitmap(rgba, 92, 98, { targetWidth: 46, targetHeight: 49, dither: "threshold" });
       assert(conv.length === 6 * 49, `Expected 294B for 46x49 bitmap, got ${conv.length}`);
+
+      // Verify zoom + pan framing shifts the crop and Bayer dithering produces valid 46x49 output
+      const rectTop = computeDrawRect(768, 1024, 128, 64, "cover", 1, 0, 1);
+      assert(Math.abs(rectTop.dy) < 0.01, `Expected offsetY=1 to align top edge (dy=0), got ${rectTop.dy}`);
+      const rectZoom = computeDrawRect(768, 1024, 46, 49, "cover", 2, 0, 0);
+      assert(rectZoom.dw > 90 && rectZoom.dh > 120, "Expected 2x zoom to double cover dimensions");
+      const rectZoomOut = computeDrawRect(768, 1024, 128, 64, "cover", 0.2, 0, 0);
+      assert(rectZoomOut.dw < 30 && rectZoomOut.dh < 40, "Expected 0.2x zoom-out to shrink image below target");
+
+      const bayerBmp = convertRgbaFrameToBitmap(rgba, 92, 98, {
+        targetWidth: 46,
+        targetHeight: 49,
+        dither: "bayer",
+        zoom: 1.5,
+        offsetY: 0.5,
+      });
+      assert(bayerBmp.length === 6 * 49, "Bayer dithered bitmap size mismatch");
+
+      // Empty 128x64 Passport background round-trip (1024 zero bytes)
+      const emptyBgBmp = new Uint8Array(Math.ceil(128 / 8) * 64);
+      const emptyBgBmx = encodeBmx(emptyBgBmp, 128, 64);
+      const decEmptyBg = decodeBmx(emptyBgBmx);
+      assert(decEmptyBg.width === 128 && decEmptyBg.height === 64, "Empty BG dimensions mismatch");
+      assert(decEmptyBg.bitmap.length === 1024, `Expected 1024B empty BG bitmap, got ${decEmptyBg.bitmap.length}`);
+      for (let i = 0; i < decEmptyBg.bitmap.length; i++) {
+        assert(decEmptyBg.bitmap[i] === 0, `Expected 0 byte at ${i} in empty BG`);
+      }
     });
 
     test("sanitizeAnimName cleans filenames for Flipper folders", () => {

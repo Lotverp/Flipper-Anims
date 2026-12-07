@@ -403,6 +403,15 @@ code {
   color: #ff8b8e;
 }
 
+.icon-btn.danger.passport-delete-btn {
+  color: var(--red, #ef4444);
+}
+
+.icon-btn.danger.passport-delete-btn:hover {
+  background: var(--red-bg);
+  color: #ff8b8e;
+}
+
 .icon-btn.is-pinned {
   color: var(--accent);
   background: var(--accent-bg);
@@ -1680,7 +1689,7 @@ code {
 
 .passport-composer {
   display: grid;
-  grid-template-columns: minmax(280px, 420px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 416px) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
   margin-bottom: 18px;
@@ -1709,10 +1718,31 @@ code {
   padding: 16px;
 }
 
-.passport-slot-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.passport-slot-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.passport-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.passport-pill.is-filled {
+  border-color: rgba(255, 130, 0, 0.45);
+  color: var(--text);
+}
+
+.passport-pill strong {
+  font-weight: 600;
 }
 
 @media (max-width: 560px) {
@@ -1824,4 +1854,40 @@ code {
   height: auto;
   aspect-ratio: 46 / 49;
   margin: 0 auto;
+}
+
+.passport-interactive-canvas {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.passport-interactive-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.passport-stage-hint {
+  font-size: 11px;
+  color: var(--text-muted, #9aa3b2);
+  opacity: 0.85;
+}
+
+.passport-zoom-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.passport-zoom-bar label {
+  font-size: 12px;
+  color: var(--text-muted, #9aa3b2);
+  white-space: nowrap;
+}
+
+.passport-zoom-bar input[type="range"] {
+  flex: 1;
+  min-width: 0;
 }

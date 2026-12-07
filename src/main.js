@@ -199,9 +199,8 @@ const ui = {
   gifInvertInput: $("gifInvertInput"),
 
   passportView: $("passportView"),
-  passportFwNote: $("passportFwNote"),
-  btnOpenPassportCreator: $("btnOpenPassportCreator"),
   passportCompositeCanvas: $("passportCompositeCanvas"),
+  passportPreviewHint: $("passportPreviewHint"),
   passportMoodBtns: document.querySelectorAll(".js-passport-mood"),
   passportSlotList: $("passportSlotList"),
   passportPackSelect: $("passportPackSelect"),
@@ -230,17 +229,19 @@ const ui = {
   btnPassportBrowse: $("btnPassportBrowse"),
   passportFileInput: $("passportFileInput"),
   passportCreatorWorkspace: $("passportCreatorWorkspace"),
-  passportCreatorPreviewCanvas: $("passportCreatorPreviewCanvas"),
   passportCreatorMeta: $("passportCreatorMeta"),
+  passportCreatorNameInput: $("passportCreatorNameInput"),
   passportCreatorTargetWrap: $("passportCreatorTargetWrap"),
   passportCreatorTarget: $("passportCreatorTarget"),
-  btnPassportCreatorApply: $("btnPassportCreatorApply"),
-  btnPassportCreatorInstall: $("btnPassportCreatorInstall"),
+  btnPassportSaveCatalog: $("btnPassportSaveCatalog"),
   btnPassportCreatorDownload: $("btnPassportCreatorDownload"),
   btnPassportChangeImg: $("btnPassportChangeImg"),
   btnPassportReset: $("btnPassportReset"),
+  btnPassportCenter: $("btnPassportCenter"),
   passportResizeMode: $("passportResizeMode"),
   passportDitherSelect: $("passportDitherSelect"),
+  passportZoomInput: $("passportZoomInput"),
+  passportZoomVal: $("passportZoomVal"),
   passportContrastInput: $("passportContrastInput"),
   passportContrastVal: $("passportContrastVal"),
   passportBrightnessInput: $("passportBrightnessInput"),
@@ -522,6 +523,7 @@ function setActiveView(view) {
   } else if (view === "passport") {
     ui.passportView.hidden = false;
     passportStudio.ensureLoaded();
+    if (store.connected) passportStudio.syncFlipperCustomPfps();
     passportStudio.refreshConnectionState();
   } else {
     ui.heroConnect.hidden = store.connected;
@@ -555,6 +557,7 @@ function renderConnectionUI(errorMsg = "") {
     store.needsReboot = false;
     store.assetPacks = [];
     passportStudio.refreshAssetPacks([]);
+    passportStudio.clearFlipperCustomPfps();
     ui.deviceBar.classList.add(errorMsg ? "error" : "disconnected");
     ui.deviceName.textContent = store.connecting ? "Connecting..." : (errorMsg ? "USB error" : "Disconnected");
     ui.deviceSub.textContent = errorMsg || "No USB device";
@@ -626,6 +629,8 @@ async function connectFlipper(port = null, silent = false) {
       toast.show(`Connected to ${store.device.name}`, "success");
     }
     await loadAnimations(store.currentRoot);
+    passportStudio.syncFlipperCustomPfps();
+    passportStudio.loadSelectedPackPassport({ onlyIfEmpty: true });
   } catch (err) {
     store.connected = false;
     if (err?.name === "NotFoundError") {
@@ -2272,7 +2277,7 @@ async function installGifAnimation(pkg) {
   );
 }
 
-async function installPassportFiles({ packName, files }) {
+async function installPassportFiles({ packName, files = [], removeFiles = [] }) {
   if (!rpc.isConnected) return;
   const fork = (store.device?.firmwareFork || "").trim().toLowerCase();
   const fwLow = `${fork} ${store.device?.firmwareVersion || ""}`.toLowerCase();
@@ -2297,27 +2302,124 @@ async function installPassportFiles({ packName, files }) {
   const iconsDir = `${packDir}/Icons`;
   const passportDir = `${iconsDir}/Passport`;
 
-  await rpc.mkdir(base);
-  await rpc.mkdir(packDir);
-  await rpc.mkdir(iconsDir);
-  await rpc.mkdir(passportDir);
+  if (files.length > 0) {
+    await rpc.mkdir(base);
+    await rpc.mkdir(packDir);
+    await rpc.mkdir(iconsDir);
+    await rpc.mkdir(passportDir);
 
-  for (const f of files) {
-    await rpc.writeFile(`${passportDir}/${f.filename}`, f.bytes);
+    for (const f of files) {
+      await rpc.writeFile(`${passportDir}/${f.filename}`, f.bytes);
+    }
   }
 
-  const packs = new Set(store.assetPacks || []);
-  packs.add(packName);
-  store.assetPacks = [...packs].sort((a, b) => a.localeCompare(b));
-  passportStudio.refreshAssetPacks(store.assetPacks);
+  for (const filename of removeFiles) {
+    await rpc.deletePath(`${passportDir}/${filename}`, false);
+  }
+
+  if (files.length > 0) {
+    const packs = new Set(store.assetPacks || []);
+    packs.add(packName);
+    store.assetPacks = [...packs].sort((a, b) => a.localeCompare(b));
+    passportStudio.refreshAssetPacks(store.assetPacks, packName);
+  }
 
   store.needsReboot = true;
   updateRebootState();
-  toast.show(
-    `Installed ${files.length} Passport .bmx file(s) to ${passportDir}. Select "${packName}" in Momentum → Interface → Graphics → Asset Pack & reboot.`,
-    "success",
-    6500
-  );
+  if (files.length > 0 && removeFiles.length > 0) {
+    toast.show(
+      `Installed ${files.length} and removed ${removeFiles.length} Passport .bmx file(s) in ${passportDir}. Select "${packName}" in Momentum → Interface → Graphics → Asset Pack & reboot.`,
+      "success",
+      6500
+    );
+  } else if (removeFiles.length > 0) {
+    toast.show(
+      `Removed ${removeFiles.length} cleared Passport .bmx file(s) from ${passportDir}. Reboot to apply.`,
+      "success",
+      6500
+    );
+  } else {
+    toast.show(
+      `Installed ${files.length} Passport .bmx file(s) to ${passportDir}. Select "${packName}" in Momentum → Interface → Graphics → Asset Pack & reboot.`,
+      "success",
+      6500
+    );
+  }
+}
+
+const FLIPPER_SAVED_PFPS_DIR = "/ext/apps_data/flipper_anims/passport_pfps";
+const FLIPPER_SAVED_BGS_DIR = "/ext/apps_data/flipper_anims/passport_bgs";
+
+function getCustomAssetDir(kind) {
+  return kind === "bg" ? FLIPPER_SAVED_BGS_DIR : FLIPPER_SAVED_PFPS_DIR;
+}
+
+async function loadFlipperCustomAssets(kind) {
+  if (!rpc.isConnected) return [];
+  const dir = getCustomAssetDir(kind);
+  let entries = [];
+  try {
+    entries = await rpc.listDir(dir);
+  } catch {
+    return [];
+  }
+  const items = [];
+  for (const ent of entries) {
+    if (!rpc.isConnected) throw new Error("Flipper disconnected");
+    if (String(ent.type).toUpperCase() !== "FILE" || !ent.name.toLowerCase().endsWith(".bmx")) continue;
+    try {
+      const bytes = await rpc.readFile(`${dir}/${ent.name}`, { priority: 0, timeoutMs: 12000 });
+      items.push({ filename: ent.name, bytes });
+    } catch {
+      // Skip unreadable file
+    }
+  }
+  return items;
+}
+
+async function saveFlipperCustomAsset({ kind, filename, bytes }) {
+  if (!rpc.isConnected) return;
+  const dir = getCustomAssetDir(kind);
+  await rpc.mkdir("/ext/apps_data");
+  await rpc.mkdir("/ext/apps_data/flipper_anims");
+  await rpc.mkdir(dir);
+  await rpc.writeFile(`${dir}/${filename}`, bytes);
+}
+
+async function deleteFlipperCustomAsset({ kind, filename }) {
+  if (!rpc.isConnected) return;
+  await rpc.deletePath(`${getCustomAssetDir(kind)}/${filename}`, false);
+}
+
+async function loadPackPassport(packName) {
+  const empty = { bg: null, happy: null, okay: null, bad: null };
+  if (!rpc.isConnected || !packName) return empty;
+  const dir = `/ext/asset_packs/${packName}/Icons/Passport`;
+  let entries = [];
+  try {
+    entries = await rpc.listDir(dir);
+  } catch {
+    return empty;
+  }
+  const slotByFile = {
+    "passport_128x64.bmx": "bg",
+    "passport_happy_46x49.bmx": "happy",
+    "passport_okay_46x49.bmx": "okay",
+    "passport_bad_46x49.bmx": "bad",
+  };
+  const out = { ...empty };
+  for (const ent of entries) {
+    if (String(ent.type).toUpperCase() !== "FILE") continue;
+    const slot = slotByFile[ent.name.toLowerCase()];
+    if (!slot) continue;
+    try {
+      const bytes = await rpc.readFile(`${dir}/${ent.name}`, { priority: 0, timeoutMs: 12000 });
+      out[slot] = { filename: ent.name, bytes };
+    } catch {
+      // Skip unreadable file
+    }
+  }
+  return out;
 }
 
 const passportStudio = new PassportStudioController({
@@ -2328,6 +2430,10 @@ const passportStudio = new PassportStudioController({
   getFirmwareInfo: () => ({ fork: store.device?.firmwareFork || "", version: store.device?.firmwareVersion || "" }),
   getAssetPacks: () => store.assetPacks || [],
   onInstallPassport: installPassportFiles,
+  onLoadCustomAssets: loadFlipperCustomAssets,
+  onSaveCustomAsset: saveFlipperCustomAsset,
+  onDeleteCustomAsset: deleteFlipperCustomAsset,
+  onLoadPackPassport: loadPackPassport,
   onRequestConnect: () => connectFlipper(null, false),
 });
 passportStudio.refreshAssetPacks([]);

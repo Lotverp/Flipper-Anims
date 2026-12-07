@@ -469,21 +469,13 @@
       <section id="passportView" class="store-view" hidden>
         <div class="store-header">
           <div>
-            <h1 class="store-title">Passport Customizer</h1>
+            <h1 class="store-title">Passport</h1>
+            <p class="store-sub">Customize your Flipper Zero Passport background &amp; profile picture (Momentum / RM / Xtreme).</p>
           </div>
-          <div class="store-header-actions">
-            <button id="btnOpenPassportCreator" class="btn btn-sm btn-primary" type="button">+ Create custom BG / PFP</button>
-            <span class="tag">Momentum / RM / Xtreme</span>
-          </div>
+          <span class="tag">Icons/Passport/*.bmx</span>
         </div>
 
-        <div id="passportFwNote" class="alert alert-info passport-fw-note">
-          <span>
-            Custom Passport <code>.bmx</code> assets are installed into <code>/ext/asset_packs/&lt;Pack&gt;/Icons/Passport/</code>. On Flipper Zero, select your pack in <strong>Momentum → Interface → Graphics → Asset Pack</strong> (Official &amp; Unleashed do not load external <code>.bmx</code> icons).
-          </span>
-        </div>
-
-        <!-- Live Passport Composer -->
+        <!-- Live Passport Preview + Install -->
         <div class="passport-composer">
           <div class="passport-stage-col">
             <div class="oled-stage">
@@ -494,32 +486,29 @@
                   <button class="seg-btn js-passport-mood" type="button" data-mood="okay">Okay</button>
                   <button class="seg-btn js-passport-mood" type="button" data-mood="bad">Angry</button>
                 </div>
-                <span class="mono">128×64 Live Preview</span>
+                <span id="passportPreviewHint" class="mono">128×64 Live Preview</span>
               </div>
             </div>
           </div>
 
           <div class="passport-install-col form-stack">
-            <div class="gif-controls-header">
-              <h2 class="gif-controls-title">Staged Passport Assets</h2>
-              <span class="tag">Icons/Passport/*.bmx</span>
-            </div>
+            <div id="passportSlotList" class="passport-slot-pills"></div>
 
-            <div id="passportSlotList" class="passport-slot-list"></div>
+            <div class="form-two">
+              <div class="form-field">
+                <label for="passportPackSelect">Asset Pack on SD card</label>
+                <select id="passportPackSelect" class="input"></select>
+              </div>
 
-            <div class="form-field">
-              <label for="passportPackSelect">Target Asset Pack on SD card</label>
-              <select id="passportPackSelect" class="input"></select>
-            </div>
-
-            <div id="passportNewPackWrap" class="form-field">
-              <label for="passportNewPackInput">New Asset Pack folder name</label>
-              <input id="passportNewPackInput" class="input" type="text" value="Custom_Passport" maxlength="32" autocomplete="off" />
+              <div id="passportNewPackWrap" class="form-field">
+                <label for="passportNewPackInput">Pack folder name</label>
+                <input id="passportNewPackInput" class="input" type="text" value="Custom_Passport" maxlength="32" autocomplete="off" />
+              </div>
             </div>
 
             <div class="gif-action-buttons">
-              <button id="btnPassportInstall" class="btn btn-primary" type="button" disabled>Install Passport to Flipper</button>
-              <button id="btnPassportDownloadZip" class="btn" type="button" disabled>Download Pack ZIP</button>
+              <button id="btnPassportInstall" class="btn btn-primary" type="button" disabled>Install to Flipper</button>
+              <button id="btnPassportDownloadZip" class="btn" type="button" disabled>Download ZIP</button>
             </div>
           </div>
         </div>
@@ -534,7 +523,7 @@
               Profile Pictures <span id="passportPfpCount" class="seg-count">63</span>
             </button>
             <button id="passportTabCreate" class="seg-btn" type="button">
-              Create Custom (.bmx)
+              Custom Image
             </button>
           </div>
         </div>
@@ -551,7 +540,7 @@
               <input id="passportBgSearch" class="input search-input" type="search" placeholder="Search 128×64 backgrounds..." autocomplete="off" />
             </div>
             <div class="toolbar-right">
-              <span class="toolbar-hint">Click any background to preview in Passport above</span>
+              <span class="toolbar-hint">Click any background to preview above</span>
             </div>
           </div>
           <div id="passportBgGrid" class="anim-grid"></div>
@@ -567,7 +556,7 @@
               </select>
             </div>
             <div class="toolbar-right">
-              <span class="toolbar-hint">Assign to all moods or pick Happy / Okay / Angry individually</span>
+              <span class="toolbar-hint">Click to apply to all moods, or pick H / O / A</span>
             </div>
           </div>
           <div id="passportPfpGrid" class="passport-pfp-grid"></div>
@@ -577,100 +566,98 @@
         <div id="passportCreatorPanel" hidden>
           <div class="passport-creator-head">
             <div class="segmented" role="tablist" aria-label="Custom passport asset type">
-              <button id="passportCreateBgBtn" class="seg-btn active" type="button">Passport Background (128×64)</button>
-              <button id="passportCreatePfpBtn" class="seg-btn" type="button">Profile Picture (46×49)</button>
+              <button id="passportCreatePfpBtn" class="seg-btn active" type="button">Profile Picture (46×49)</button>
+              <button id="passportCreateBgBtn" class="seg-btn" type="button">Background (128×64)</button>
             </div>
-            <span id="passportCreatorDimTag" class="tag">128×64 px • Background (.bmx)</span>
+            <span id="passportCreatorDimTag" class="tag">46×49 px • Profile Picture (.bmx)</span>
           </div>
 
           <div id="passportDropZone" class="drop-zone gif-drop-zone">
-            <div class="drop-title">Drop any image here (PNG, JPG, WebP, GIF)</div>
+            <div class="drop-title">Drop any image or .bmx here (PNG, JPG, WebP, GIF, BMX)</div>
             <p class="drop-sub">
-              Automatically resized, enhanced, dithered to 1-bit monochrome, and encoded into a Flipper Zero <code>.bmx</code> icon ready to apply, download, or install over USB.
+              Previewed live in the Passport above — drag or scroll on the Passport to position &amp; resize.
             </p>
-            <button id="btnPassportBrowse" class="btn btn-primary" type="button">Choose image file...</button>
-            <input id="passportFileInput" type="file" accept="image/*" hidden />
+            <button id="btnPassportBrowse" class="btn btn-primary" type="button">Choose image or .bmx file...</button>
+            <input id="passportFileInput" type="file" accept="image/*,.bmx" hidden />
           </div>
 
-          <div id="passportCreatorWorkspace" class="gif-studio-grid" hidden>
-            <div class="gif-preview-col">
-              <div class="oled-stage passport-creator-stage">
-                <canvas id="passportCreatorPreviewCanvas" width="128" height="64"></canvas>
-                <div class="oled-stage-bar">
-                  <span id="passportCreatorMeta" class="mono">Ready</span>
-                </div>
-              </div>
-
-              <div class="gif-action-card">
-                <div id="passportCreatorTargetWrap" class="form-field" hidden>
-                  <label for="passportCreatorTarget">Assign profile picture to mood(s)</label>
-                  <select id="passportCreatorTarget" class="input">
-                    <option value="all" selected>All 3 moods (Happy + Okay + Angry)</option>
-                    <option value="happy">Happy only (passport_happy_46x49.bmx)</option>
-                    <option value="okay">Okay only (passport_okay_46x49.bmx)</option>
-                    <option value="bad">Angry only (passport_bad_46x49.bmx)</option>
-                  </select>
-                </div>
-
-                <div class="gif-action-buttons">
-                  <button id="btnPassportCreatorApply" class="btn btn-primary" type="button" disabled>Use in Passport</button>
-                  <button id="btnPassportCreatorInstall" class="btn" type="button" disabled>Install .bmx to Flipper</button>
-                  <button id="btnPassportCreatorDownload" class="btn" type="button" disabled>Download .bmx</button>
-                  <button id="btnPassportChangeImg" class="btn btn-ghost" type="button">Change image</button>
-                </div>
+          <div id="passportCreatorWorkspace" class="gif-controls-col form-stack" hidden>
+            <div class="gif-controls-header">
+              <span id="passportCreatorMeta" class="mono">Ready</span>
+              <div class="passport-card-actions">
+                <button id="btnPassportSaveCatalog" class="btn btn-sm btn-primary" type="button" disabled>Save to Profile Pictures</button>
+                <button id="btnPassportChangeImg" class="btn btn-sm" type="button">Change image</button>
+                <button id="btnPassportCreatorDownload" class="btn btn-sm" type="button" disabled>Download .bmx</button>
+                <button id="btnPassportReset" class="btn btn-sm btn-ghost" type="button">Reset</button>
               </div>
             </div>
 
-            <div class="gif-controls-col form-stack">
-              <div class="gif-controls-header">
-                <h2 class="gif-controls-title">Conversion Settings</h2>
-                <button id="btnPassportReset" class="btn btn-sm btn-ghost" type="button">Reset defaults</button>
-              </div>
+            <div class="passport-zoom-bar" style="margin-top: 0; padding-top: 0; border-top: 0;">
+              <label for="passportZoomInput">Zoom <strong id="passportZoomVal">1.00×</strong></label>
+              <input id="passportZoomInput" type="range" min="0.15" max="6.0" step="0.05" value="1.0" />
+              <button id="btnPassportCenter" class="btn btn-xs btn-ghost" type="button">Center</button>
+            </div>
 
-              <div class="form-two">
-                <div class="form-field">
-                  <label for="passportResizeMode">Resize mode</label>
-                  <select id="passportResizeMode" class="input">
-                    <option value="cover" selected>Fill (Crop to fit)</option>
-                    <option value="contain">Fit (Keep aspect)</option>
-                    <option value="stretch">Stretch</option>
-                  </select>
-                </div>
-                <div class="form-field">
-                  <label for="passportDitherSelect">Dithering</label>
-                  <select id="passportDitherSelect" class="input">
-                    <option value="floyd-steinberg" selected>Floyd-Steinberg</option>
-                    <option value="atkinson">Atkinson (Crisp OLED)</option>
-                    <option value="threshold">Threshold (No dither)</option>
-                  </select>
-                </div>
-              </div>
+            <div class="form-field">
+              <label for="passportCreatorNameInput">Image name</label>
+              <input id="passportCreatorNameInput" class="input" type="text" placeholder="Custom_PFP" maxlength="32" autocomplete="off" />
+            </div>
 
+            <div id="passportCreatorTargetWrap" class="form-field">
+              <label for="passportCreatorTarget">Assign profile picture to mood(s)</label>
+              <select id="passportCreatorTarget" class="input">
+                <option value="all" selected>All 3 moods (Happy + Okay + Angry)</option>
+                <option value="happy">Happy only</option>
+                <option value="okay">Okay only</option>
+                <option value="bad">Angry only</option>
+              </select>
+            </div>
+
+            <div class="form-two">
               <div class="form-field">
-                <label for="passportContrastInput">Contrast: <strong id="passportContrastVal">1.40×</strong></label>
-                <input id="passportContrastInput" type="range" min="0.5" max="3.0" step="0.05" value="1.4" />
+                <label for="passportResizeMode">Resize mode</label>
+                <select id="passportResizeMode" class="input">
+                  <option value="cover" selected>Fill (Crop to fit)</option>
+                  <option value="contain">Fit (Keep aspect)</option>
+                  <option value="stretch">Stretch</option>
+                </select>
               </div>
-
               <div class="form-field">
-                <label for="passportBrightnessInput">Brightness: <strong id="passportBrightnessVal">1.05×</strong></label>
-                <input id="passportBrightnessInput" type="range" min="0.4" max="2.0" step="0.05" value="1.05" />
+                <label for="passportDitherSelect">Dithering</label>
+                <select id="passportDitherSelect" class="input">
+                  <option value="floyd-steinberg" selected>Floyd-Steinberg</option>
+                  <option value="atkinson">Atkinson (Crisp OLED)</option>
+                  <option value="bayer">Ordered (Bayer 4×4)</option>
+                  <option value="threshold">Threshold (No dither)</option>
+                </select>
               </div>
+            </div>
 
+            <div class="form-two">
               <div class="form-field">
-                <label for="passportSharpnessInput">Sharpness: <strong id="passportSharpnessVal">1.50×</strong></label>
-                <input id="passportSharpnessInput" type="range" min="0" max="3.0" step="0.1" value="1.5" />
+                <label for="passportContrastInput">Contrast: <strong id="passportContrastVal">1.25×</strong></label>
+                <input id="passportContrastInput" type="range" min="0.5" max="3.0" step="0.05" value="1.25" />
               </div>
+              <div class="form-field">
+                <label for="passportBrightnessInput">Brightness: <strong id="passportBrightnessVal">0.95×</strong></label>
+                <input id="passportBrightnessInput" type="range" min="0.4" max="2.0" step="0.05" value="0.95" />
+              </div>
+            </div>
 
-              <div class="form-switch-row">
-                <div>
-                  <div class="form-label-strong">Invert colors</div>
-                  <div class="form-help">Swap black and orange pixels (helpful for dark backgrounds).</div>
-                </div>
-                <label class="switch">
-                  <input id="passportInvertInput" type="checkbox" />
-                  <span class="slider"></span>
-                </label>
+            <div class="form-field">
+              <label for="passportSharpnessInput">Sharpness: <strong id="passportSharpnessVal">1.50×</strong></label>
+              <input id="passportSharpnessInput" type="range" min="0" max="3.0" step="0.1" value="1.5" />
+            </div>
+
+            <div class="form-switch-row">
+              <div>
+                <div class="form-label-strong">Invert colors</div>
+                <div class="form-help">Swap black and orange pixels.</div>
               </div>
+              <label class="switch">
+                <input id="passportInvertInput" type="checkbox" />
+                <span class="slider"></span>
+              </label>
             </div>
           </div>
         </div>
