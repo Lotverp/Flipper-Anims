@@ -102,6 +102,79 @@ Make your Flipper's Passport screen truly yours, with a **128×64 Live Preview**
 
 ---
 
+## Credits & Attributions
+
+> [!TIP]
+> **Special Thanks to [Kuronons](https://github.com/Kuronons/)**  
+> Thank you for reporting issues, catching catalog and attribution bugs, and sharing great new ideas that helped shape Flipper Anims.
+
+### Passport Graphics
+- **[FZ_graphics](https://github.com/Kuronons/FZ_graphics)** — by [Kuronons](https://github.com/Kuronons)  
+  &ensp;&ensp; ⮚ Main source of Passport backgrounds and profile pictures (including 3-mood portrait sets)
+- **[flipperzero-assets](https://github.com/JustDr00py/flipperzero-assets)** — by [JustDr00py](https://github.com/JustDr00py)  
+  &ensp;&ensp; ⮚ Community Passport portraits and backgrounds
+- **[Haunter-Asset-Pack](https://github.com/int0xmonkey/Haunter-Asset-Pack)** — by [int0xmonkey](https://github.com/int0xmonkey)  
+  &ensp;&ensp; ⮚ Haunter Passport graphics
+- **[fz-gfx](https://github.com/oneamongthetrees/fz-gfx)** — by [oneamongthetrees](https://github.com/oneamongthetrees)  
+  &ensp;&ensp; ⮚ Custom Passport profile graphics
+
+### Animations
+- **[flipperzero-firmware](https://github.com/flipperdevices/flipperzero-firmware)** — by [Flipper Devices](https://github.com/flipperdevices)  
+  &ensp;&ensp; ⮚ Official Flipper Zero external dolphin animations
+- **Community Animation Creators** — every card in **More animations** links directly back to its original author and repository:
+
+- **[@AbeNaws](https://github.com/AbeNaws)** — [FlipperZeroAssetPacks](https://github.com/AbeNaws/FlipperZeroAssetPacks)
+- **[@ATOMNFT](https://github.com/ATOMNFT)** — [Flipper-Vault](https://github.com/ATOMNFT/Flipper-Vault)
+- **[@bip3r](https://github.com/bip3r)** — [Flipper-Zero-Animations](https://github.com/bip3r/Flipper-Zero-Animations)
+- **[@CharlesTheGreat77](https://github.com/CharlesTheGreat77)** — [FlipperZeroAnimation](https://github.com/CharlesTheGreat77/FlipperZeroAnimation)
+- **[@Clara81221](https://github.com/Clara81221)** — [claire_flipper_anims](https://github.com/Clara81221/claire_flipper_anims)
+- **[@Dankof04](https://github.com/Dankof04)** — [AssetPacks](https://github.com/Dankof04/AssetPacks)
+- **[@Davim09](https://github.com/Davim09)** — [flipper_3dprinting_animation](https://github.com/Davim09/flipper_3dprinting_animation), [flipper_wardriving_animation](https://github.com/Davim09/flipper_wardriving_animation)
+- **[@DNZ1393](https://github.com/DNZ1393)** — [Flipper_Zero_Animation_files](https://github.com/DNZ1393/Flipper_Zero_Animation_files)
+- **[@Dokka01](https://github.com/Dokka01)** — [Flipper-zero-Dokkaebi-R6-Asset-pack](https://github.com/Dokka01/Flipper-zero-Dokkaebi-R6-Asset-pack)
+- **[@evillero](https://github.com/evillero)** — [GTA-Asset-Pack](https://github.com/evillero/GTA-Asset-Pack), [Dexters_Laboratory-Asset-Pack](https://github.com/evillero/Dexters_Laboratory-Asset-Pack), [Android-Asset-Pack](https://github.com/evillero/Android-Asset-Pack), [flipper_animations](https://github.com/evillero/flipper_animations)
+- **[@fernandofei](https://github.com/fernandofei)** — [Area31_flipper_animation](https://github.com/fernandofei/Area31_flipper_animation), [H2HC_flipper_animation](https://github.com/fernandofei/H2HC_flipper_animation)
+- **[@Fiattarone](https://github.com/Fiattarone)** — [FlipperAnimations](https://github.com/Fiattarone/FlipperAnimations)
+- **[@flipperzeroindia](https://github.com/flipperzeroindia)** — [flipperzero-animations](https://github.com/flipperzeroindia/flipperzero-animations)
+- **[@Flippits](https://github.com/Flippits)** — [flipper_zero_animations](https://github.com/Flippits/flipper_zero_animations)
+- **[@Gabry154](https://github.com/Gabry154)** — [FZ_Customization](https://github.com/Gabry154/FZ_Customization)
+- **[@h0e4a0r1t](https://github.com/h0e4a0r1t)** — [Flipper_Zero_iKun_Animation](https://github.com/h0e4a0r1t/Flipper_Zero_iKun_Animation)
+- **[@Haseosama](https://github.com/Haseosama)** — [FZ_Animations](https://github.com/Haseosama/FZ_Animations)
+- **[@HexxedBitHeadz](https://github.com/HexxedBitHeadz)** — [FlipperZeroWallpaper](https://github.com/HexxedBitHeadz/FlipperZeroWallpaper)
+- **[@int0xmonkey](https://github.com/int0xmonkey)** — [Haunter-Asset-Pack](https://github.com/int0xmonkey/Haunter-Asset-Pack)
+- **[@JustDr00py](https://github.com/JustDr00py)** — [flipperzero-assets](https://github.com/JustDr00py/flipperzero-assets)
+- **[@k4n3d4-sh0t4r0](https://github.com/k4n3d4-sh0t4r0)** — [Stickman-AssetPack-FlipperZero](https://github.com/k4n3d4-sh0t4r0/Stickman-AssetPack-FlipperZero)
+- **[@kainsamara](https://github.com/kainsamara)** — [Flipper-Zero-Animations](https://github.com/kainsamara/Flipper-Zero-Animations)
+- **[@Khipher](https://github.com/Khipher)** — [Macabre-Asset-Pack](https://github.com/Khipher/Macabre-Asset-Pack)
+- **[@Kuronons](https://github.com/Kuronons)** — [FZ_graphics](https://github.com/Kuronons/FZ_graphics)
+- **[@Lane863](https://github.com/Lane863)** — [flipper-asset-packs](https://github.com/Lane863/flipper-asset-packs)
+- **[@lewdalewda](https://github.com/lewdalewda)** — [LWDSQRD-s-flippers-anims-and-stuff](https://github.com/lewdalewda/LWDSQRD-s-flippers-anims-and-stuff)
+- **[@LinusKay](https://github.com/LinusKay)** — [flipperzero-animations](https://github.com/LinusKay/flipperzero-animations)
+- **[@michaeldufault](https://github.com/michaeldufault)** — [MicroD-Flipper-Pack](https://github.com/michaeldufault/MicroD-Flipper-Pack), [rabbit-labs-flipper-animation](https://github.com/michaeldufault/rabbit-labs-flipper-animation)
+- **[@mnenkov](https://github.com/mnenkov)** — [flipper-zero-animations](https://github.com/mnenkov/flipper-zero-animations)
+- **[@Monstroxx](https://github.com/Monstroxx)** — [ReZero-flipper-asset-pack](https://github.com/Monstroxx/ReZero-flipper-asset-pack)
+- **[@naisatoh](https://github.com/naisatoh)** — [Psyduck-Asset-Pack](https://github.com/naisatoh/Psyduck-Asset-Pack)
+- **[@NanashiTheNameless](https://github.com/NanashiTheNameless)** — [ANBU-Flipper](https://github.com/NanashiTheNameless/ANBU-Flipper)
+- **[@oneamongthetrees](https://github.com/oneamongthetrees)** — [fz-gfx](https://github.com/oneamongthetrees/fz-gfx)
+- **[@Parzivalglock](https://github.com/Parzivalglock)** — [Flipper-animations-FR](https://github.com/Parzivalglock/Flipper-animations-FR)
+- **[@Pasinduoi](https://github.com/Pasinduoi)** — [FlipperAnimations](https://github.com/Pasinduoi/FlipperAnimations)
+- **[@pho5nix](https://github.com/pho5nix)** — [BackToTheFlipper-Asset-Pack](https://github.com/pho5nix/BackToTheFlipper-Asset-Pack)
+- **[@rohsec](https://github.com/rohsec)** — [Flipper-Zero-Animation-Pack-Football-Stars](https://github.com/rohsec/Flipper-Zero-Animation-Pack-Football-Stars)
+- **[@Scottarmy6](https://github.com/Scottarmy6)** — [Flipper-animation](https://github.com/Scottarmy6/Flipper-animation)
+- **[@skizzophrenic](https://github.com/skizzophrenic)** — [Talking-Sasquach](https://github.com/skizzophrenic/Talking-Sasquach)
+- **[@skyhawkillusions](https://github.com/skyhawkillusions)** — [asset_packs](https://github.com/skyhawkillusions/asset_packs)
+- **[@Soulsender](https://github.com/Soulsender)** — [flipper-custom](https://github.com/Soulsender/flipper-custom)
+- **[@StavyBlofeld](https://github.com/StavyBlofeld)** — [ASSET-PACKS](https://github.com/StavyBlofeld/ASSET-PACKS)
+- **[@stopoxy](https://github.com/stopoxy)** — [FZAnimations](https://github.com/stopoxy/FZAnimations)
+- **[@synthetikspace](https://github.com/synthetikspace)** — [SynthetikSpace-FZ-Animations](https://github.com/synthetikspace/SynthetikSpace-FZ-Animations)
+- **[@TEXploder](https://github.com/TEXploder)** — [TEX-FZ-Anims](https://github.com/TEXploder/TEX-FZ-Anims)
+- **[@the1anonlypr3](https://github.com/the1anonlypr3)** — [pr3s_anim_haven](https://github.com/the1anonlypr3/pr3s_anim_haven)
+- **[@topbillin](https://github.com/topbillin)** — [animations](https://github.com/topbillin/animations)
+- **[@WillyJL](https://github.com/WillyJL)** — [Flipper-WatchDogs-AssetPack](https://github.com/WillyJL/Flipper-WatchDogs-AssetPack)
+- **[@wrenchathome](https://github.com/wrenchathome)** — [flip0anims](https://github.com/wrenchathome/flip0anims)
+
+---
+
 ## License
 
 Copyright (c) 2026 **Lotverp** — **All Rights Reserved**.  

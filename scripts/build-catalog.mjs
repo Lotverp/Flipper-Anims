@@ -210,20 +210,23 @@ async function main() {
 
       if (!byDir.has(dir)) byDir.set(dir, new Map());
       byDir.get(dir).set(fn, node.sha || "");
-      if (fn === "meta.txt" || fn.endsWith(".bm")) {
+      if (fn === "meta.txt" || fn.endsWith(".bm") || (cfg.allowPng && /^frame_\d+\.png$/i.test(fn))) {
         sizeByDir.set(dir, (sizeByDir.get(dir) || 0) + (node.size || 0));
       }
     }
 
     for (const [dir, fileShas] of [...byDir.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
       if (cfg.pathPrefix && dir !== cfg.pathPrefix && !dir.startsWith(`${cfg.pathPrefix}/`)) continue;
-      if (!fileShas.has("meta.txt") || !fileShas.has("frame_0.bm")) continue;
+      const hasBm = fileShas.has("frame_0.bm");
+      const hasPng = !hasBm && cfg.allowPng && fileShas.has("frame_0.png");
+      if (!fileShas.has("meta.txt") || (!hasBm && !hasPng)) continue;
       const animName = dir.split("/").pop();
       if (/^lvl_\d+$/i.test(animName) && dir.toLowerCase().includes("boykisser")) continue;
       if (isBlocked(`${dir}/${animName}`)) continue;
 
+      const frameRe = hasBm ? /^frame_\d+\.bm$/ : /^frame_\d+\.png$/;
       const bmFiles = [...fileShas.keys()]
-        .filter((fn) => /^frame_\d+\.bm$/.test(fn))
+        .filter((fn) => frameRe.test(fn))
         .sort((a, b) => parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10));
       if (bmFiles.length === 0) continue;
 

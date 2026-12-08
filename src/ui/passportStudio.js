@@ -265,16 +265,64 @@ export class PassportStudioController {
     }
   }
 
+  _assetUrl(item) {
+    return item?.bmxUrl || item?.pngUrl || "";
+  }
+
+  async _decodePngToBmx(blob) {
+    const objUrl = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () => reject(new Error("Failed to decode PNG image"));
+        i.src = objUrl;
+      });
+      const width = img.naturalWidth || 46;
+      const height = img.naturalHeight || 49;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const rgba = ctx.getImageData(0, 0, width, height).data;
+      const stride = Math.ceil(width / 8);
+      const bitmap = new Uint8Array(stride * height);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const p = (y * width + x) * 4;
+          const alpha = rgba[p + 3];
+          const luma = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
+          if (alpha > 128 && luma < 128) {
+            bitmap[y * stride + (x >> 3)] |= 1 << (x & 7);
+          }
+        }
+      }
+      return { width, height, bitmap, bytes: encodeBmx(bitmap, width, height) };
+    } finally {
+      URL.revokeObjectURL(objUrl);
+    }
+  }
+
   async _fetchBmx(url) {
+    if (!url) throw new Error("Missing asset URL");
     if (this.bmxCache.has(url)) return this.bmxCache.get(url);
     if (this.inflightBmx.has(url)) return this.inflightBmx.get(url);
 
     const promise = (async () => {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      const { width, height, bitmap } = decodeBmx(bytes);
-      const result = { width, height, bitmap, bytes };
+      let result;
+      if (/\.png(?:$|\?)/i.test(url)) {
+        result = await this._decodePngToBmx(await res.blob());
+      } else {
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        const { width, height, bitmap } = decodeBmx(bytes);
+        result = { width, height, bitmap, bytes };
+      }
       this.bmxCache.set(url, result);
       return result;
     })();
@@ -289,7 +337,7 @@ export class PassportStudioController {
 
   async _loadAndPaintItem(item, canvas) {
     try {
-      const decoded = await this._fetchBmx(item.bmxUrl);
+      const decoded = await this._fetchBmx(this._assetUrl(item));
       if (!canvas.isConnected) return;
       drawExactBitmapToCanvas(canvas, decoded.bitmap, decoded.width || item.width, decoded.height || item.height);
       canvas.closest(".oled-bezel")?.querySelector(".oled-loading")?.remove();
@@ -1042,7 +1090,7 @@ export class PassportStudioController {
         });
       } else {
         canvas._passportItem = item;
-        const cached = this.bmxCache.get(item.bmxUrl);
+        const cached = this.bmxCache.get(this._assetUrl(item));
         if (cached) {
           drawExactBitmapToCanvas(canvas, cached.bitmap, cached.width || 128, cached.height || 64);
           card.querySelector(".oled-loading")?.remove();
@@ -1056,7 +1104,7 @@ export class PassportStudioController {
         try {
           const decoded = item.isCustom
             ? { width: item.width, height: item.height, bitmap: item.bitmap, bytes: item.bytes }
-            : await this._fetchBmx(item.bmxUrl);
+            : await this._fetchBmx(this._assetUrl(item));
           this.staged.bg = {
             title: item.title,
             width: decoded.width || 128,
@@ -1076,7 +1124,7 @@ export class PassportStudioController {
       card.querySelector(".js-use-bg").addEventListener("click", applyBg);
       card.querySelector(".js-dl-bmx").addEventListener("click", async () => {
         try {
-          const bytes = item.isCustom ? item.bytes : (await this._fetchBmx(item.bmxUrl)).bytes;
+          const bytes = item.isCustom ? item.bytes : (await this._fetchBmx(this._assetUrl(item))).bytes;
           triggerDownload(bytes, "passport_128x64.bmx");
         } catch (err) {
           this.toast.show(`Download failed: ${err.message}`, "error");
@@ -1206,7 +1254,7 @@ export class PassportStudioController {
         });
       } else {
         canvas._passportItem = item;
-        const cached = this.bmxCache.get(item.bmxUrl);
+        const cached = this.bmxCache.get(this._assetUrl(item));
         if (cached) {
           drawExactBitmapToCanvas(canvas, cached.bitmap, cached.width || 46, cached.height || 49);
           card.querySelector(".oled-loading")?.remove();
@@ -1220,7 +1268,7 @@ export class PassportStudioController {
         try {
           const decoded = item.isCustom
             ? { width: item.width, height: item.height, bitmap: item.bitmap, bytes: item.bytes }
-            : await this._fetchBmx(item.bmxUrl);
+            : await this._fetchBmx(this._assetUrl(item));
           const payload = {
             title: item.title,
             width: decoded.width || 46,
@@ -1259,7 +1307,7 @@ export class PassportStudioController {
         try {
           await Promise.all(
             siblings.map(async (sib) => {
-              const decoded = await this._fetchBmx(sib.bmxUrl);
+              const decoded = await this._fetchBmx(this._assetUrl(sib));
               this.staged[sib.mood] = {
                 title: sib.title,
                 width: decoded.width || 46,
@@ -1279,7 +1327,7 @@ export class PassportStudioController {
 
       card.querySelector(".js-dl-bmx").addEventListener("click", async () => {
         try {
-          const bytes = item.isCustom ? item.bytes : (await this._fetchBmx(item.bmxUrl)).bytes;
+          const bytes = item.isCustom ? item.bytes : (await this._fetchBmx(this._assetUrl(item))).bytes;
           const outName = item.mood ? MOOD_META[item.mood].file : `${item.name}.bmx`;
           triggerDownload(bytes, outName);
         } catch (err) {
