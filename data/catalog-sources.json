@@ -54,5 +54,6 @@
   { "repo": "mnenkov/flipper-zero-animations", "branch": "main" },
   { "repo": "the1anonlypr3/pr3s_anim_haven", "branch": "main", "pathPrefix": "animations ^-^", "scanZips": true, "keepVariants": true },
   { "repo": "Kuronons/FZ_graphics", "branch": "main", "pathPrefix": "Animations", "scanZips": true, "keepVariants": true },
-  { "repo": "JustDr00py/flipperzero-assets", "branch": "main" }
+  { "repo": "JustDr00py/flipperzero-assets", "branch": "main" },
+  { "repo": "AfterPacket/FlipperZeroAnimationPacks", "branch": "main", "scanZips": true }
 ]

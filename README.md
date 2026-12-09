@@ -124,6 +124,7 @@ Make your Flipper's Passport screen truly yours, with a **128×64 Live Preview**
 - **Community Animation Creators** — every card in **More animations** links directly back to its original author and repository:
 
 - **[@AbeNaws](https://github.com/AbeNaws)** — [FlipperZeroAssetPacks](https://github.com/AbeNaws/FlipperZeroAssetPacks)
+- **[@AfterPacket](https://github.com/AfterPacket)** — [FlipperZeroAnimationPacks](https://github.com/AfterPacket/FlipperZeroAnimationPacks)
 - **[@ATOMNFT](https://github.com/ATOMNFT)** — [Flipper-Vault](https://github.com/ATOMNFT/Flipper-Vault)
 - **[@bip3r](https://github.com/bip3r)** — [Flipper-Zero-Animations](https://github.com/bip3r/Flipper-Zero-Animations)
 - **[@CharlesTheGreat77](https://github.com/CharlesTheGreat77)** — [FlipperZeroAnimation](https://github.com/CharlesTheGreat77/FlipperZeroAnimation)
