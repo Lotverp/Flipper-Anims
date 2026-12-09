@@ -55,5 +55,16 @@
   { "repo": "the1anonlypr3/pr3s_anim_haven", "branch": "main", "pathPrefix": "animations ^-^", "scanZips": true, "keepVariants": true },
   { "repo": "Kuronons/FZ_graphics", "branch": "main", "pathPrefix": "Animations", "scanZips": true, "keepVariants": true },
   { "repo": "JustDr00py/flipperzero-assets", "branch": "main" },
-  { "repo": "AfterPacket/FlipperZeroAnimationPacks", "branch": "main", "scanZips": true }
+  { "repo": "AfterPacket/FlipperZeroAnimationPacks", "branch": "main", "scanZips": true },
+  { "repo": "Next-Flip/Asset-Packs", "branch": "dev", "scanZips": true },
+  { "repo": "DoobTheGoober/FlipperZeroAnimation", "branch": "main", "scanZips": true },
+  { "repo": "bad-antics/nullsec-flipper-suite", "branch": "main" },
+  { "repo": "cyberartemio/flipper-pirates-asset-pack", "branch": "main", "allowPng": true, "scanZips": true },
+  { "repo": "Cian28-C28/Flipper-Asset-Packs", "branch": "main", "scanZips": true },
+  { "repo": "phoenixyyz/flipper-zero-animations", "branch": "main", "scanZips": true },
+  { "repo": "evillero/Nokia-Asset-Pack", "branch": "main" },
+  { "repo": "hooker01/Asset-Packs-For-FlipperZero", "branch": "main", "scanZips": true },
+  { "repo": "showmik/hexprite", "branch": "master" },
+  { "repo": "Orgamorsh/Flipper-Cute-Face-Assets", "branch": "main", "allowPng": true },
+  { "repo": "Kf637/Animations-for-Flipper-Zero", "branch": "main", "scanZips": true }
 ]
