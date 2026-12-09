@@ -66,5 +66,6 @@
   { "repo": "hooker01/Asset-Packs-For-FlipperZero", "branch": "main", "scanZips": true },
   { "repo": "showmik/hexprite", "branch": "master" },
   { "repo": "Orgamorsh/Flipper-Cute-Face-Assets", "branch": "main", "allowPng": true },
+  { "repo": "steveballantyne/flipperzero-dolphin-Miss_Minutes", "branch": "main", "allowRoot": true, "rootName": "Miss_Minutes", "defaultCat": "Movies & TV", "defaultGenre": "Movies & Shows" },
   { "repo": "Kf637/Animations-for-Flipper-Zero", "branch": "main", "scanZips": true }
 ]

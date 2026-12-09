@@ -203,10 +203,11 @@ async function main() {
     const sizeByDir = new Map();
 
     for (const node of tree.tree || []) {
-      if (node.type !== "blob" || !node.path.includes("/")) continue;
+      if (node.type !== "blob") continue;
       const slash = node.path.lastIndexOf("/");
-      const dir = node.path.slice(0, slash);
-      const fn = node.path.slice(slash + 1);
+      if (slash < 0 && !cfg.allowRoot) continue;
+      const dir = slash >= 0 ? node.path.slice(0, slash) : "";
+      const fn = slash >= 0 ? node.path.slice(slash + 1) : node.path;
 
       if (!byDir.has(dir)) byDir.set(dir, new Map());
       byDir.get(dir).set(fn, node.sha || "");
@@ -220,7 +221,7 @@ async function main() {
       const hasBm = fileShas.has("frame_0.bm");
       const hasPng = !hasBm && cfg.allowPng && fileShas.has("frame_0.png");
       if (!fileShas.has("meta.txt") || (!hasBm && !hasPng)) continue;
-      const animName = dir.split("/").pop();
+      const animName = dir ? dir.split("/").pop() : (cfg.rootName || cfg.repo.split("/")[1]);
       if (/^lvl_\d+$/i.test(animName) && dir.toLowerCase().includes("boykisser")) continue;
       if (isBlocked(`${dir}/${animName}`)) continue;
 
@@ -416,7 +417,7 @@ async function main() {
 
     const [category, genre] = classify(c.animName, c.dir, c.cfg.defaultCat, c.cfg.defaultGenre);
     const item = {
-      id: `${c.cfg.repo}:${c.dir}`,
+      id: `${c.cfg.repo}:${c.dir || c.animName}`,
       name: c.animName,
       title: sanitizeDisplayName(c.animName),
       category,
@@ -425,7 +426,7 @@ async function main() {
       repo: c.cfg.repo,
       ...(c.zipUrl
         ? { zipUrl: c.zipUrl, zipDir: c.zipDir }
-        : { rawBase: `https://raw.githubusercontent.com/${c.cfg.repo}/${c.branch}/${encodePathSegments(c.dir)}` }),
+        : { rawBase: `https://raw.githubusercontent.com/${c.cfg.repo}/${c.branch}${c.dir ? `/${encodePathSegments(c.dir)}` : ""}` }),
       frameCount: c.bmFiles.length,
       sizeBytes: c.sizeBytes,
       files: ["meta.txt", ...c.bmFiles],

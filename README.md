@@ -176,6 +176,7 @@ Make your Flipper's Passport screen truly yours, with a **128×64 Live Preview**
 - **[@skyhawkillusions](https://github.com/skyhawkillusions)** — [asset_packs](https://github.com/skyhawkillusions/asset_packs)
 - **[@Soulsender](https://github.com/Soulsender)** — [flipper-custom](https://github.com/Soulsender/flipper-custom)
 - **[@StavyBlofeld](https://github.com/StavyBlofeld)** — [ASSET-PACKS](https://github.com/StavyBlofeld/ASSET-PACKS)
+- **[@steveballantyne](https://github.com/steveballantyne)** — [flipperzero-dolphin-Miss_Minutes](https://github.com/steveballantyne/flipperzero-dolphin-Miss_Minutes)
 - **[@stopoxy](https://github.com/stopoxy)** — [FZAnimations](https://github.com/stopoxy/FZAnimations)
 - **[@synthetikspace](https://github.com/synthetikspace)** — [SynthetikSpace-FZ-Animations](https://github.com/synthetikspace/SynthetikSpace-FZ-Animations)
 - **[@TEXploder](https://github.com/TEXploder)** — [TEX-FZ-Anims](https://github.com/TEXploder/TEX-FZ-Anims)
