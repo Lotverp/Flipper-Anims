@@ -244,7 +244,7 @@ export class PassportStudioController {
     if (this.el.passportLoading) this.el.passportLoading.hidden = false;
 
     try {
-      const res = await fetch("./data/passport-catalog.json");
+      const res = await fetch("./data/passport-catalog.json", { cache: "no-cache" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       this.backgrounds = data.backgrounds || [];

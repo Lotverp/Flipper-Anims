@@ -112,7 +112,7 @@ export class AnimationStoreController {
     this.el.storeLoading.hidden = false;
 
     try {
-      const res = await fetch("./data/store-catalog.json");
+      const res = await fetch("./data/store-catalog.json", { cache: "no-cache" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const rawItems = data.items || [];
