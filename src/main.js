@@ -1,3 +1,4 @@
+import { buildAnimsAssetPackZip, sanitizePackName } from "./codec/assetPack.js";
 import { decodeBm, imageBlobToBm, inspectBm, sanitizeBmForFlipper } from "./codec/bmCodec.js";
 import {
   boostWeightsForInternalSuppression,
@@ -26,7 +27,7 @@ import { AnimationStoreController } from "./ui/animationStore.js";
 import { GifStudioController } from "./ui/gifStudio.js";
 import { PassportStudioController } from "./ui/passportStudio.js";
 import { ToastManager } from "./ui/toast.js";
-import { escapeHtml, formatBytes } from "./utils/format.js";
+import { escapeHtml, formatBytes, triggerDownload } from "./utils/format.js";
 
 const $ = (id) => document.getElementById(id);
 const ALL_ROOTS = "__ALL__";
@@ -129,6 +130,8 @@ const ui = {
   uploadProgressPct: $("uploadProgressPct"),
   uploadProgressFill: $("uploadProgressFill"),
   addActivateNow: $("addActivateNow"),
+  addPackNameInput: $("addPackNameInput"),
+  btnDownloadAddPackZip: $("btnDownloadAddPackZip"),
   btnConfirmImport: $("btnConfirmImport"),
 
   manifestModal: $("manifestModal"),
@@ -158,6 +161,7 @@ const ui = {
   storeSelectionBar: $("storeSelectionBar"),
   storeSelCount: $("storeSelCount"),
   btnStoreSelClear: $("btnStoreSelClear"),
+  btnStoreSelDownloadPack: $("btnStoreSelDownloadPack"),
   btnStoreSelInstall: $("btnStoreSelInstall"),
   storeInstallProgress: $("storeInstallProgress"),
   storeInstallText: $("storeInstallText"),
@@ -180,9 +184,19 @@ const ui = {
   gifSourceMeta: $("gifSourceMeta"),
   gifActivateNow: $("gifActivateNow"),
   btnGifInstall: $("btnGifInstall"),
+  btnGifAddToPack: $("btnGifAddToPack"),
   btnGifDownloadZip: $("btnGifDownloadZip"),
   btnGifChangeFile: $("btnGifChangeFile"),
   btnGifReset: $("btnGifReset"),
+  gifPackPanel: $("gifPackPanel"),
+  gifPackCount: $("gifPackCount"),
+  btnGifPackClear: $("btnGifPackClear"),
+  gifPackSelect: $("gifPackSelect"),
+  gifNewPackWrap: $("gifNewPackWrap"),
+  gifNewPackInput: $("gifNewPackInput"),
+  gifPackList: $("gifPackList"),
+  btnGifPackInstall: $("btnGifPackInstall"),
+  btnGifPackDownload: $("btnGifPackDownload"),
   gifNameInput: $("gifNameInput"),
   gifResizeMode: $("gifResizeMode"),
   gifDitherSelect: $("gifDitherSelect"),
@@ -556,6 +570,7 @@ function renderConnectionUI(errorMsg = "") {
     store.needsReboot = false;
     store.assetPacks = [];
     passportStudio.refreshAssetPacks([]);
+    gifStudio.refreshAssetPacks([]);
     passportStudio.clearFlipperCustomPfps();
     ui.deviceBar.classList.add(errorMsg ? "error" : "disconnected");
     ui.deviceName.textContent = store.connecting ? "Connecting..." : (errorMsg ? "USB error" : "Disconnected");
@@ -610,6 +625,7 @@ async function connectFlipper(port = null, silent = false) {
     store.roots = roots;
     store.assetPacks = assetPacks;
     passportStudio.refreshAssetPacks(assetPacks);
+    gifStudio.refreshAssetPacks(assetPacks);
     if (store.currentRoot !== ALL_ROOTS && !roots.some((r) => r.path === store.currentRoot)) {
       store.currentRoot = roots[0]?.path || "/ext/dolphin";
     }
@@ -1945,6 +1961,9 @@ function renderImportBrowser() {
 
 function updateImportButton() {
   const count = store.importSelected.size;
+  if (ui.btnDownloadAddPackZip) {
+    ui.btnDownloadAddPackZip.disabled = store.importing || count === 0;
+  }
   if (!store.connected) {
     ui.btnConfirmImport.disabled = store.importing || count === 0;
     ui.btnConfirmImport.textContent = count > 0 ? `Connect USB to upload (${count})` : "Upload selected (0)";
@@ -1952,6 +1971,34 @@ function updateImportButton() {
   }
   ui.btnConfirmImport.disabled = store.importing || count === 0;
   ui.btnConfirmImport.textContent = store.importing ? "Uploading..." : `Upload selected (${count})`;
+}
+
+async function downloadAddAnimsPackZip() {
+  const selectedPkgs = store.importPackages.filter((p) => store.importSelected.has(p.id));
+  if (selectedPkgs.length === 0) return;
+
+  store.importing = true;
+  updateImportButton();
+  try {
+    const prepared = [];
+    for (const pkg of selectedPkgs) {
+      const files = await preparePackageForFlipper(pkg);
+      prepared.push({ name: pkg.name, files });
+    }
+    const packName = sanitizePackName(ui.addPackNameInput?.value, "Custom_Anims");
+    const result = buildAnimsAssetPackZip(packName, prepared);
+    triggerDownload(result.zipBytes, result.filename, "application/zip");
+    toast.show(
+      `Downloaded ${result.filename} (${prepared.length} animation${prepared.length === 1 ? "" : "s"}, ${formatBytes(result.totalBytes)})`,
+      "success",
+      4500
+    );
+  } catch (err) {
+    toast.show(`Pack ZIP failed: ${err.message || err}`, "error", 5000);
+  } finally {
+    store.importing = false;
+    updateImportButton();
+  }
 }
 
 async function uploadSelectedPackages() {
@@ -2069,6 +2116,65 @@ async function uploadSelectedPackages() {
   }
 }
 
+async function fetchAndPrepareStoreItem(item) {
+  const downloaded = [];
+  for (let j = 0; j < item.files.length; j += 6) {
+    const batch = item.files.slice(j, j + 6);
+    const results = await Promise.all(
+      batch.map(async (fn) => {
+        const bytes = await fetchStoreItemFile(item, fn);
+        if (!bytes) throw new Error(`Failed to fetch ${fn}`);
+        return { filename: fn, bytes };
+      })
+    );
+    downloaded.push(...results);
+  }
+
+  const metaEntry = downloaded.find((f) => f.filename === "meta.txt");
+  const meta = metaEntry
+    ? parseMetaTxt(bytesToString(metaEntry.bytes))
+    : { width: 128, height: 64, frameRate: 4, framesOrder: [0] };
+
+  const files = [];
+  const bitmaps = new Map();
+  for (const f of downloaded) {
+    let outName = f.filename;
+    let bytesToWrite = f.bytes;
+    if (f.filename.endsWith(".bm")) {
+      const { bytes } = sanitizeBmForFlipper(f.bytes, meta.width, meta.height);
+      bytesToWrite = bytes;
+      const m = f.filename.match(/^frame_(\d+)\.bm$/);
+      if (m) bitmaps.set(Number(m[1]), decodeBm(bytesToWrite, meta.width, meta.height));
+    } else if (/^frame_(\d+)\.png$/i.test(f.filename)) {
+      const conv = await imageBlobToBm(new Blob([f.bytes], { type: "image/png" }), meta.width, meta.height);
+      bytesToWrite = conv.bm;
+      outName = f.filename.replace(/\.png$/i, ".bm");
+      const m = f.filename.match(/^frame_(\d+)\.png$/i);
+      if (m) bitmaps.set(Number(m[1]), decodeBm(bytesToWrite, meta.width, meta.height));
+    }
+    files.push({ filename: outName, bytes: bytesToWrite });
+  }
+
+  return { files, meta, bitmaps };
+}
+
+async function downloadStoreItemsPack(items, onProgress) {
+  const prepared = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    onProgress?.(i, items.length, item.title);
+    const { files } = await fetchAndPrepareStoreItem(item);
+    prepared.push({ name: item.name, files });
+  }
+  const result = buildAnimsAssetPackZip("Store_Anims", prepared);
+  triggerDownload(result.zipBytes, result.filename, "application/zip");
+  toast.show(
+    `Downloaded ${result.filename} (${prepared.length} animation${prepared.length === 1 ? "" : "s"}, ${formatBytes(result.totalBytes)})`,
+    "success",
+    4500
+  );
+}
+
 async function installStoreItems(items, onProgress) {
   if (!rpc.isConnected) return 0;
   const targetRoot = getUploadTargetRoot();
@@ -2083,43 +2189,12 @@ async function installStoreItems(items, onProgress) {
     onProgress?.(i, items.length, item.title);
 
     try {
-      const downloaded = [];
-      for (let j = 0; j < item.files.length; j += 6) {
-        const batch = item.files.slice(j, j + 6);
-        const results = await Promise.all(
-          batch.map(async (fn) => {
-            const bytes = await fetchStoreItemFile(item, fn);
-            if (!bytes) throw new Error(`Failed to fetch ${fn}`);
-            return { filename: fn, bytes };
-          })
-        );
-        downloaded.push(...results);
-      }
-
-      const metaEntry = downloaded.find((f) => f.filename === "meta.txt");
-      const meta = metaEntry
-        ? parseMetaTxt(bytesToString(metaEntry.bytes))
-        : { width: 128, height: 64, frameRate: 4, framesOrder: [0] };
+      const { files, meta, bitmaps } = await fetchAndPrepareStoreItem(item);
 
       const dirPath = `${targetRoot}/${item.name}`;
       await rpc.mkdir(dirPath);
-      const bitmaps = new Map();
-      for (const f of downloaded) {
-        let outName = f.filename;
-        let bytesToWrite = f.bytes;
-        if (f.filename.endsWith(".bm")) {
-          const { bytes } = sanitizeBmForFlipper(f.bytes, meta.width, meta.height);
-          bytesToWrite = bytes;
-          const m = f.filename.match(/^frame_(\d+)\.bm$/);
-          if (m) bitmaps.set(Number(m[1]), decodeBm(bytesToWrite, meta.width, meta.height));
-        } else if (/^frame_(\d+)\.png$/i.test(f.filename)) {
-          const conv = await imageBlobToBm(new Blob([f.bytes], { type: "image/png" }), meta.width, meta.height);
-          bytesToWrite = conv.bm;
-          outName = f.filename.replace(/\.png$/i, ".bm");
-          const m = f.filename.match(/^frame_(\d+)\.png$/i);
-          if (m) bitmaps.set(Number(m[1]), decodeBm(bytesToWrite, meta.width, meta.height));
-        }
-        await rpc.writeFile(`${dirPath}/${outName}`, bytesToWrite);
+      for (const f of files) {
+        await rpc.writeFile(`${dirPath}/${f.filename}`, f.bytes);
       }
 
       await frameCache.set(cacheKey(targetRoot, item.name), {
@@ -2196,8 +2271,98 @@ const animationStore = new AnimationStoreController({
   isConnected: () => store.connected,
   getInstalledNames: () => new Set(store.animations.map((a) => a.name)),
   onInstallItems: installStoreItems,
+  onDownloadPack: downloadStoreItemsPack,
   onRequestConnect: () => connectFlipper(null, false),
 });
+
+async function installGifAssetPack(packName, packages) {
+  if (!rpc.isConnected || packages.length === 0) return;
+  const safePack = sanitizePackName(packName);
+  const packRoot = `/ext/asset_packs/${safePack}`;
+  const targetRoot = `${packRoot}/Anims`;
+  const targetLabel = shortRootLabel(targetRoot);
+
+  await rpc.mkdir("/ext/asset_packs");
+  await rpc.mkdir(packRoot);
+  await rpc.mkdir(targetRoot);
+
+  for (const pkg of packages) {
+    const dirPath = `${targetRoot}/${pkg.name}`;
+    await rpc.mkdir(dirPath);
+    for (const f of pkg.files) {
+      await rpc.writeFile(`${dirPath}/${f.filename}`, f.bytes);
+    }
+
+    await frameCache.set(cacheKey(targetRoot, pkg.name), {
+      ...pkg.previewBundle,
+      duration: pkg.meta.duration,
+      bmIssue: null,
+      complete: true,
+    });
+
+    const animId = `${targetRoot}/${pkg.name}`;
+    const existing = store.animations.find((a) => a.id === animId);
+    if (existing) {
+      existing.active = true;
+      existing.width = pkg.meta.width;
+      existing.height = pkg.meta.height;
+      existing.frameRate = pkg.meta.frameRate;
+      existing.framesOrder = pkg.meta.framesOrder;
+      existing.frameCount = pkg.meta.framesOrder.length;
+      existing.duration = pkg.meta.duration;
+      existing.bmIssue = null;
+    } else {
+      store.animations.push({
+        id: animId,
+        root: targetRoot,
+        rootLabel: targetLabel,
+        name: pkg.name,
+        active: true,
+        minButthurt: 0,
+        maxButthurt: 14,
+        minLevel: 0,
+        maxLevel: 30,
+        weight: getDefaultWeightForRoot(targetRoot),
+        width: pkg.meta.width,
+        height: pkg.meta.height,
+        frameRate: pkg.meta.frameRate,
+        framesOrder: pkg.meta.framesOrder,
+        frameCount: pkg.meta.framesOrder.length,
+        duration: pkg.meta.duration,
+        bmIssue: null,
+        hasMeta: true,
+        metaLoaded: true,
+      });
+    }
+  }
+
+  const listForRoot = store.animations.filter((a) => a.root === targetRoot);
+  await rpc.writeFile(`${targetRoot}/manifest.txt`, stringToBytes(buildManifestTxt(listForRoot)));
+  store.savedSnapshot = snapshotAnimations(store.animations);
+  store.savedRootSnapshots = captureRootSnapshots(store.animations);
+  store.needsReboot = true;
+
+  if (!store.roots.some((r) => r.path === targetRoot)) {
+    store.roots.push({ path: targetRoot, label: `Asset Pack: ${safePack}` });
+    populateRootSelector();
+  }
+
+  const packs = new Set(store.assetPacks || []);
+  packs.add(safePack);
+  store.assetPacks = [...packs].sort((a, b) => a.localeCompare(b));
+  passportStudio.refreshAssetPacks(store.assetPacks);
+  gifStudio.refreshAssetPacks(store.assetPacks, safePack);
+
+  updateRebootState();
+  updateInfoBanner();
+  renderGrid();
+  updateSaveState();
+  toast.show(
+    `Installed ${packages.length} animation${packages.length === 1 ? "" : "s"} to ${targetRoot}. Reboot Flipper to apply.`,
+    "success",
+    5000
+  );
+}
 
 async function installGifAnimation(pkg) {
   if (!rpc.isConnected) return;
@@ -2321,6 +2486,7 @@ async function installPassportFiles({ packName, files = [], removeFiles = [] }) 
     packs.add(packName);
     store.assetPacks = [...packs].sort((a, b) => a.localeCompare(b));
     passportStudio.refreshAssetPacks(store.assetPacks, packName);
+    gifStudio.refreshAssetPacks(store.assetPacks);
   }
 
   store.needsReboot = true;
@@ -2449,6 +2615,7 @@ const gifStudio = new GifStudioController({
     sourceMeta: ui.gifSourceMeta,
     activateNow: ui.gifActivateNow,
     btnInstall: ui.btnGifInstall,
+    btnAddToPack: ui.btnGifAddToPack,
     btnDownloadZip: ui.btnGifDownloadZip,
     btnChangeFile: ui.btnGifChangeFile,
     btnReset: ui.btnGifReset,
@@ -2465,13 +2632,24 @@ const gifStudio = new GifStudioController({
     sharpnessInput: ui.gifSharpnessInput,
     sharpnessVal: ui.gifSharpnessVal,
     invertInput: ui.gifInvertInput,
+    packPanel: ui.gifPackPanel,
+    packCount: ui.gifPackCount,
+    btnPackClear: ui.btnGifPackClear,
+    packSelect: ui.gifPackSelect,
+    newPackWrap: ui.gifNewPackWrap,
+    newPackInput: ui.gifNewPackInput,
+    packList: ui.gifPackList,
+    btnPackInstall: ui.btnGifPackInstall,
+    btnPackDownload: ui.btnGifPackDownload,
   },
   animator,
   toast,
   isConnected: () => store.connected,
   onInstallAnimation: installGifAnimation,
+  onInstallPack: installGifAssetPack,
   onRequestConnect: () => connectFlipper(null, false),
 });
+gifStudio.refreshAssetPacks([]);
 
 const AI_PROMPT_CATEGORIES = [
   { id: "all", label: "All" },
@@ -3025,6 +3203,7 @@ function wireEvents() {
     renderImportBrowser();
   });
   ui.btnConfirmImport.addEventListener("click", uploadSelectedPackages);
+  ui.btnDownloadAddPackZip?.addEventListener("click", downloadAddAnimsPackZip);
 
   // Modal close + Escape
   document.querySelectorAll("[data-close]").forEach((btn) => {

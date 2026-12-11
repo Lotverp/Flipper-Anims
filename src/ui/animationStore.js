@@ -19,6 +19,7 @@ export class AnimationStoreController {
     this.isConnected = deps.isConnected;
     this.getInstalledNames = deps.getInstalledNames;
     this.onInstallItems = deps.onInstallItems;
+    this.onDownloadPack = deps.onDownloadPack;
     this.onRequestConnect = deps.onRequestConnect;
 
     this.loaded = false;
@@ -413,6 +414,9 @@ export class AnimationStoreController {
         ? "Installing..."
         : `Install selected (${count})`;
       this.el.btnStoreSelInstall.disabled = this.installing;
+      if (this.el.btnStoreSelDownloadPack) {
+        this.el.btnStoreSelDownloadPack.disabled = this.installing;
+      }
     }
     for (const [id, card] of this.cardEls.entries()) {
       const sel = this.selectedIds.has(id);
@@ -734,10 +738,41 @@ export class AnimationStoreController {
       this._installItems(chosen);
     });
 
+    this.el.btnStoreSelDownloadPack?.addEventListener("click", () => {
+      const chosen = this.items.filter((i) => this.selectedIds.has(i.id));
+      this._downloadPack(chosen);
+    });
+
     this.el.btnStorePreviewInstall.addEventListener("click", () => {
       if (this._previewModalItem) {
         this._installItems([this._previewModalItem]);
       }
     });
+  }
+
+  async _downloadPack(items) {
+    if (this.installing || items.length === 0 || !this.onDownloadPack) return;
+    this.installing = true;
+    this._updateStoreSelectionUI();
+    this.el.btnStorePreviewInstall.disabled = true;
+
+    try {
+      this.el.storeInstallProgress.hidden = false;
+      this.el.storeInstallText.textContent = `Packing 1/${items.length}...`;
+      this.el.storeInstallFill.style.width = "0%";
+
+      await this.onDownloadPack(items, (done, total, name) => {
+        const pct = Math.round((done / total) * 100);
+        this.el.storeInstallText.textContent = `Packing ${Math.min(done + 1, total)}/${total}: ${name}`;
+        this.el.storeInstallFill.style.width = `${pct}%`;
+      });
+    } catch (err) {
+      this.toast.show(`Pack download failed: ${err.message || err}`, "error", 5000);
+    } finally {
+      this.installing = false;
+      this.el.btnStorePreviewInstall.disabled = false;
+      this.el.storeInstallProgress.hidden = true;
+      this._updateStoreSelectionUI();
+    }
   }
 }

@@ -6,10 +6,11 @@ import {
   sanitizeAnimName,
 } from "../codec/gifConverter.js";
 import { decodeGifFrames } from "../codec/gifDecoder.js";
+import { buildAnimsAssetPackZip, sanitizePackName } from "../codec/assetPack.js";
 import { buildMetaTxt, MAX_ANIMATION_DURATION } from "../codec/manifest.js";
 import { buildZip } from "../codec/zipBuilder.js";
 import { stringToBytes } from "../protocol/protobuf.js";
-import { formatBytes } from "../utils/format.js";
+import { escapeHtml, formatBytes, triggerDownload } from "../utils/format.js";
 
 const DEFAULTS = {
   fps: 6,
@@ -29,6 +30,7 @@ export class GifStudioController {
     this.toast = deps.toast;
     this.isConnected = deps.isConnected;
     this.onInstallAnimation = deps.onInstallAnimation;
+    this.onInstallPack = deps.onInstallPack;
     this.onRequestConnect = deps.onRequestConnect;
 
     this.sourceGif = null; // { filename, width, height, frames, suggestedFps }
@@ -36,6 +38,8 @@ export class GifStudioController {
     this.previewBundle = null;
     this.paused = false;
     this.installing = false;
+    this.installingPack = false;
+    this.packQueue = [];
     this._reconvertTimer = 0;
 
     this._wireEvents();
@@ -60,6 +64,11 @@ export class GifStudioController {
       btnPlayPause,
       btnDownloadZip,
       btnInstall,
+      btnAddToPack,
+      packSelect,
+      btnPackClear,
+      btnPackDownload,
+      btnPackInstall,
     } = this.el;
 
     btnBrowse.addEventListener("click", () => fileInput.click());
@@ -130,6 +139,11 @@ export class GifStudioController {
 
     btnDownloadZip.addEventListener("click", () => this._downloadZip());
     btnInstall.addEventListener("click", () => this._installToFlipper());
+    btnAddToPack?.addEventListener("click", () => this._addToPack());
+    btnPackClear?.addEventListener("click", () => this._clearPack());
+    btnPackDownload?.addEventListener("click", () => this._downloadPackZip());
+    btnPackInstall?.addEventListener("click", () => this._installPackToFlipper());
+    packSelect?.addEventListener("change", () => this._syncPackInputVisibility());
   }
 
   _applyDefaults() {
@@ -288,19 +302,141 @@ export class GifStudioController {
       bytes: f.bytes,
     }));
     const zipBytes = buildZip(entries);
-    const blob = new Blob([zipBytes], { type: "application/zip" });
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${pkg.name}.zip`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    triggerDownload(zipBytes, `${pkg.name}.zip`, "application/zip");
 
     this.toast.show(
       `Downloaded ${pkg.name}.zip (${pkg.files.length - 1} .bm frames + meta.txt, ${formatBytes(pkg.totalBytes)})`,
       "success"
     );
+  }
+
+  refreshAssetPacks(packs = [], selectName = null) {
+    const sel = this.el.packSelect;
+    if (!sel) return;
+    const prev = selectName || sel.value;
+    sel.innerHTML = "";
+
+    const sorted = [...new Set(packs)].sort((a, b) => a.localeCompare(b));
+    for (const pack of sorted) {
+      const opt = document.createElement("option");
+      opt.value = pack;
+      opt.textContent = `/ext/asset_packs/${pack}`;
+      sel.appendChild(opt);
+    }
+
+    const newOpt = document.createElement("option");
+    newOpt.value = "__new__";
+    newOpt.textContent = sorted.length > 0 ? "+ Create new pack..." : "New Asset Pack (specify name)";
+    sel.appendChild(newOpt);
+
+    if (prev && sorted.includes(prev)) {
+      sel.value = prev;
+    } else if (sorted.length > 0 && !prev) {
+      sel.value = sorted[0];
+    } else {
+      sel.value = "__new__";
+    }
+    this._syncPackInputVisibility();
+  }
+
+  _syncPackInputVisibility() {
+    if (!this.el.packSelect || !this.el.newPackWrap) return;
+    this.el.newPackWrap.hidden = this.el.packSelect.value !== "__new__";
+  }
+
+  getTargetPackName() {
+    const sel = this.el.packSelect?.value;
+    if (sel && sel !== "__new__") return sanitizePackName(sel);
+    return sanitizePackName(this.el.newPackInput?.value, "Custom_Anims");
+  }
+
+  _addToPack() {
+    const pkg = this._buildFlipperPackage();
+    if (!pkg) return;
+
+    const existingIdx = this.packQueue.findIndex((p) => p.name === pkg.name);
+    if (existingIdx >= 0) {
+      this.packQueue[existingIdx] = pkg;
+      this.toast.show(`Updated "${pkg.name}" in Asset Pack queue.`, "info");
+    } else {
+      this.packQueue.push(pkg);
+      this.toast.show(`Added "${pkg.name}" to Asset Pack (${this.packQueue.length} total).`, "success");
+    }
+    this._renderPackQueue();
+  }
+
+  _removeFromPack(name) {
+    this.packQueue = this.packQueue.filter((p) => p.name !== name);
+    this._renderPackQueue();
+  }
+
+  _clearPack() {
+    this.packQueue = [];
+    this._renderPackQueue();
+  }
+
+  _renderPackQueue() {
+    const { packPanel, packCount, packList } = this.el;
+    if (!packPanel || !packList) return;
+
+    packPanel.hidden = this.packQueue.length === 0;
+    if (packCount) {
+      packCount.textContent = `${this.packQueue.length} animation${this.packQueue.length === 1 ? "" : "s"}`;
+    }
+
+    packList.innerHTML = "";
+    for (const pkg of this.packQueue) {
+      const row = document.createElement("div");
+      row.className = "gif-pack-item";
+      const frameCount = pkg.meta.framesOrder.length;
+      row.innerHTML = `
+        <div class="gif-pack-item-info">
+          <span class="gif-pack-item-name mono">${escapeHtml(pkg.name)}</span>
+          <span class="gif-pack-item-meta">${frameCount} frame${frameCount === 1 ? "" : "s"} • ${pkg.meta.frameRate} FPS • ${formatBytes(pkg.totalBytes)}</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost js-pack-remove" title="Remove from pack">Remove</button>
+      `;
+      row.querySelector(".js-pack-remove").addEventListener("click", () => this._removeFromPack(pkg.name));
+      packList.appendChild(row);
+    }
+
+    this.refreshConnectionState();
+  }
+
+  _downloadPackZip() {
+    if (this.packQueue.length === 0) return;
+    const packName = this.getTargetPackName();
+    const result = buildAnimsAssetPackZip(packName, this.packQueue);
+    triggerDownload(result.zipBytes, result.filename, "application/zip");
+    this.toast.show(
+      `Downloaded ${result.filename} (${this.packQueue.length} animation${this.packQueue.length === 1 ? "" : "s"}, ${formatBytes(result.totalBytes)})`,
+      "success",
+      4500
+    );
+  }
+
+  async _installPackToFlipper() {
+    if (this.installingPack || this.packQueue.length === 0) return;
+    if (!this.isConnected()) {
+      this.onRequestConnect();
+      return;
+    }
+
+    const packName = this.getTargetPackName();
+    this.installingPack = true;
+    this.refreshConnectionState();
+    if (this.el.btnPackInstall) this.el.btnPackInstall.textContent = "Installing Pack...";
+
+    try {
+      await this.onInstallPack(packName, this.packQueue);
+      this.packQueue = [];
+      this._renderPackQueue();
+    } catch (err) {
+      this.toast.show(`Pack install failed: ${err.message || err}`, "error", 5000);
+    } finally {
+      this.installingPack = false;
+      this.refreshConnectionState();
+    }
   }
 
   async _installToFlipper() {
@@ -332,10 +468,22 @@ export class GifStudioController {
     const hasGif = Boolean(this.sourceGif);
     this.el.btnDownloadZip.disabled = !hasGif;
     this.el.btnInstall.disabled = !hasGif || this.installing;
+    if (this.el.btnAddToPack) this.el.btnAddToPack.disabled = !hasGif;
     if (!this.installing) {
       this.el.btnInstall.textContent = connected
         ? "Install to Flipper"
         : "Connect USB to install";
+    }
+
+    const hasPackItems = this.packQueue.length > 0;
+    if (this.el.btnPackDownload) this.el.btnPackDownload.disabled = !hasPackItems || this.installingPack;
+    if (this.el.btnPackInstall) {
+      this.el.btnPackInstall.disabled = !hasPackItems || this.installingPack;
+      if (!this.installingPack) {
+        this.el.btnPackInstall.textContent = connected
+          ? "Install Pack to Flipper"
+          : "Connect USB to install Pack";
+      }
     }
   }
 }

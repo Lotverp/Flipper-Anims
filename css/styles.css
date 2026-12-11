@@ -1602,6 +1602,66 @@ code {
   flex: 1 1 auto;
 }
 
+.gif-pack-panel {
+  margin-top: 16px;
+}
+
+.gif-pack-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gif-pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.gif-pack-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.gif-pack-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gif-pack-item-name {
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gif-pack-item-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.add-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.add-pack-name-input {
+  width: 150px;
+}
+
 .gif-controls-header {
   display: flex;
   align-items: center;

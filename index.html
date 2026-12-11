@@ -310,7 +310,11 @@
               <input id="addActivateNow" type="checkbox" checked />
               Enable immediately in <code>manifest.txt</code> (levels 0–30, matching active weight)
             </label>
-            <button id="btnConfirmImport" class="btn btn-primary" type="button" disabled>Upload selected (0)</button>
+            <div class="add-footer-actions">
+              <input id="addPackNameInput" class="input input-sm add-pack-name-input" type="text" value="Custom_Anims" maxlength="32" autocomplete="off" title="Asset Pack folder name for ZIP export" aria-label="Asset Pack name" />
+              <button id="btnDownloadAddPackZip" class="btn" type="button" disabled>Download Pack ZIP</button>
+              <button id="btnConfirmImport" class="btn btn-primary" type="button" disabled>Upload selected (0)</button>
+            </div>
           </div>
         </div>
       </section>
@@ -354,6 +358,7 @@
 
               <div class="gif-action-buttons">
                 <button id="btnGifInstall" class="btn btn-primary" type="button" disabled>Install to Flipper</button>
+                <button id="btnGifAddToPack" class="btn" type="button" disabled>+ Add to Pack</button>
                 <button id="btnGifDownloadZip" class="btn" type="button" disabled>Download ZIP</button>
                 <button id="btnGifChangeFile" class="btn btn-ghost" type="button">Change GIF</button>
               </div>
@@ -426,6 +431,34 @@
                 <span class="slider"></span>
               </label>
             </div>
+          </div>
+        </div>
+
+        <div id="gifPackPanel" class="gif-pack-panel gif-action-card" hidden>
+          <div class="gif-controls-header">
+            <div class="gif-pack-title-row">
+              <h2 class="gif-controls-title">Asset Pack Builder</h2>
+              <span id="gifPackCount" class="tag">0 animations</span>
+            </div>
+            <button id="btnGifPackClear" class="btn btn-sm btn-ghost" type="button">Clear all</button>
+          </div>
+
+          <div class="form-two">
+            <div class="form-field">
+              <label for="gifPackSelect">Asset Pack on SD card</label>
+              <select id="gifPackSelect" class="input"></select>
+            </div>
+            <div id="gifNewPackWrap" class="form-field">
+              <label for="gifNewPackInput">Pack folder name</label>
+              <input id="gifNewPackInput" class="input" type="text" value="Custom_Anims" maxlength="32" autocomplete="off" />
+            </div>
+          </div>
+
+          <div id="gifPackList" class="gif-pack-list"></div>
+
+          <div class="gif-action-buttons">
+            <button id="btnGifPackInstall" class="btn btn-primary" type="button" disabled>Install Pack to Flipper</button>
+            <button id="btnGifPackDownload" class="btn" type="button" disabled>Download Pack ZIP</button>
           </div>
         </div>
       </section>
@@ -640,6 +673,34 @@
             </div>
           </div>
         </div>
+
+        <div id="gifPackPanel" class="gif-pack-panel gif-action-card" hidden>
+          <div class="gif-controls-header">
+            <div class="gif-pack-title-row">
+              <h2 class="gif-controls-title">Asset Pack Builder</h2>
+              <span id="gifPackCount" class="tag">0 animations</span>
+            </div>
+            <button id="btnGifPackClear" class="btn btn-sm btn-ghost" type="button">Clear all</button>
+          </div>
+
+          <div class="form-two">
+            <div class="form-field">
+              <label for="gifPackSelect">Asset Pack on SD card</label>
+              <select id="gifPackSelect" class="input"></select>
+            </div>
+            <div id="gifNewPackWrap" class="form-field">
+              <label for="gifNewPackInput">Pack folder name</label>
+              <input id="gifNewPackInput" class="input" type="text" value="Custom_Anims" maxlength="32" autocomplete="off" />
+            </div>
+          </div>
+
+          <div id="gifPackList" class="gif-pack-list"></div>
+
+          <div class="gif-action-buttons">
+            <button id="btnGifPackInstall" class="btn btn-primary" type="button" disabled>Install Pack to Flipper</button>
+            <button id="btnGifPackDownload" class="btn" type="button" disabled>Download Pack ZIP</button>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -657,6 +718,7 @@
           </div>
         </div>
         <div class="selection-bar-right">
+          <button id="btnStoreSelDownloadPack" class="btn btn-sm" type="button">Download Pack ZIP</button>
           <button id="btnStoreSelInstall" class="btn btn-sm btn-primary" type="button">Install selected</button>
         </div>
       </div>
