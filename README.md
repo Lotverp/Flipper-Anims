@@ -32,8 +32,8 @@ See every animation on your Flipper's SD card with a live preview of how it look
 
 ---
 
-### 2. More animations — Browse & Install 860+ Community Animations
-Browse **860 ready-to-use animations** from community creators on GitHub (including *Cyber & Hacking*, *Gaming*, *Anime & Manga*, *Movies & TV*, *Cars & Synthwave*, *Flipper Classics*, and more — including the full `Kuronons/FZ_graphics` and `pr3s_anim_haven` collections).
+### 2. More animations — Browse & Install 1,100+ Community Animations
+Browse **1,106 ready-to-use animations** from **70 community repositories** on GitHub (including *Cyber & Hacking*, *Gaming*, *Anime & Manga*, *Movies & TV*, *Cars & Synthwave*, *Flipper Classics*, and more — including the full `Kuronons/FZ_graphics` and `pr3s_anim_haven` collections).
 - Watch live animated previews before installing.
 - Click **Install** on any card, or **`Shift+Click`** multiple cards and click **Install selected** to send them straight to your Flipper's SD card.
 
@@ -65,10 +65,10 @@ Click **Copy prompt**, replace the `[BRACKETS]` with your idea (for example *"a 
 
 ### 6. Passport — Customize Your Flipper Passport *(Momentum / RogueMaster / Xtreme)*
 Make your Flipper's Passport screen truly yours, with a **128×64 Live Preview** showing your Flipper's name, mood (*Happy*, *Okay*, *Angry*), and level in real time:
-- **Backgrounds (`128×64`):** Choose **Empty Background** (completely blank) or pick from **13 ready-made backgrounds**.
+- **Backgrounds (`128×64`):** Choose **Empty Background** (completely blank) or pick from **17 ready-made backgrounds**.
 - **Profile Pictures (`46×49`):**
   - Choose **No Profile Picture** to hide the dolphin (if you have a custom background, it automatically blends seamlessly so there's no ugly white box covering your image!).
-  - Pick from **63 ready-made portraits** (including full 3-mood sets), or your own **Saved on Flipper** pictures.
+  - Pick from **116 ready-made portraits** (including full 3-mood sets), or your own **Saved on Flipper** pictures.
 - **Custom Image (Turn Any Photo or `.bmx` Into a Passport):**
   1. Open **Custom Image** and choose **Profile Picture (46×49)** or **Background (128×64)**.
   2. Drop any `PNG`, `JPG`, `WebP`, `GIF`, or even an existing `.bmx` file.
