@@ -189,7 +189,11 @@ Make your Flipper's Passport screen truly yours, with a **128×64 Live Preview**
 
 ## License
 
-Copyright (c) 2026 **Lotverp** — **All Rights Reserved**.  
-See [`LICENSE`](LICENSE) for full terms. No permission is granted to use, copy, modify, or distribute this source code without prior explicit written permission.
+Copyright (C) 2026 **Lotverp**
+
+This project is free and open-source software, licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)**.  
+See [`LICENSE`](LICENSE) for the full license text.
+
+You are free to use, study, modify, and redistribute this software under the terms of the AGPL-3.0. Any modified version that you distribute — or offer to users over a network as a web service — must also be released as open source under the same license.
 
 *(Third-party community animations and Passport graphics remain the property of their respective authors on GitHub.)*
